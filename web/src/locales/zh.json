@@ -1,4 +1,7 @@
 {
+  "Follow task deadline": "跟随任务截止日期",
+  "Custom end date": "自定义结束日期",
+  "Repeat forever": "永久循环",
   "Through year": "结束年份",
   "All dates ({count})": "全部日期 ({count})",
   "No end date": "不设结束日期",

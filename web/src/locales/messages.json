@@ -2038,7 +2038,8 @@
     "web/src/app/bulk/WindowDialog.tsx",
     "web/src/app/calendar/ReplanPreview.tsx",
     "web/src/app/datetime/WindowPicker.tsx",
-    "web/src/app/task-detail/RenewalDates.tsx"
+    "web/src/app/task-detail/RenewalDates.tsx",
+    "web/src/app/task-detail/RepeatEnd.tsx"
   ],
   "Apply small changes without review (this device)": [
     "web/src/app/assistant/AssistantSettings.tsx"
@@ -4682,6 +4683,9 @@
   "Custom colour": [
     "web/src/app/AppearanceSection.tsx"
   ],
+  "Custom end date": [
+    "web/src/app/task-detail/RepeatEnd.tsx"
+  ],
   "Custom field": [
     "web/src/app/filter/ConditionEditor.tsx"
   ],
@@ -6234,7 +6238,8 @@
   ],
   "Ends": [
     "web/src/app/calendar/FramesDialog.tsx",
-    "web/src/app/task-detail/RenewalDates.tsx"
+    "web/src/app/task-detail/RenewalDates.tsx",
+    "web/src/app/task-detail/RepeatEnd.tsx"
   ],
   "Energy": [
     "web/src/app/ParseChips.tsx",
@@ -7329,6 +7334,9 @@
   ],
   "Follow quick add ({language})": [
     "web/src/app/VoiceSettings.tsx"
+  ],
+  "Follow task deadline": [
+    "web/src/app/task-detail/RepeatEnd.tsx"
   ],
   "Font": [
     "web/src/app/themes/EditorSections.tsx"
@@ -15269,6 +15277,9 @@
   "Repeat for each item of {list}": [
     "web/src/lib/rules/sentence.ts"
   ],
+  "Repeat forever": [
+    "web/src/app/task-detail/RepeatEnd.tsx"
+  ],
   "Repeat it": [
     "web/src/app/EncryptionPanel.tsx"
   ],
@@ -18872,6 +18883,8 @@
   "The end is before the start": [
     "web/src/app/datetime/WindowPicker.tsx",
     "web/src/app/task-detail/RenewalDates.tsx",
+    "web/src/app/task-detail/RepeatDates.tsx",
+    "web/src/app/task-detail/RepeatEnd.tsx",
     "web/src/app/task-detail/TimeTab.tsx"
   ],
   "The end is before the start; edit it to repair": [

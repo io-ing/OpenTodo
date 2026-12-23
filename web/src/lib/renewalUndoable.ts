@@ -9,7 +9,7 @@ import { seriesEditUndoable, type UndoableResult } from './undoActions'
 export async function renewalUndoable(previous: Task, date: string, input: string, addAlert = false): Promise<UndoableResult> {
   const task = await db.tasks.get(previous.id)
   if (!task || task.deleted_at || task.completed_at || task.series_id || task.recurrence !== previous.recurrence ||
-      task.due?.date !== previous.due?.date || editRedirected(task.id)) {
+      task.deadline !== previous.deadline || task.due?.date !== previous.due?.date || editRedirected(task.id)) {
     throw new Error(t('The dates changed. Review the range again.'))
   }
   if (task.start && task.start !== 'someday' && task.start > date) throw new Error(t('The start must be on or before the due date.'))

@@ -205,7 +205,10 @@ func movedDates(row Entity, from, to string) map[string]json.RawMessage {
 	}
 	out["due"] = JSONOf(due)
 	if d := StringOf(row["deadline"]); d != "" {
-		out["deadline"] = JSONOf(recurrence.ShiftDate(d, from, to))
+		rule, err := recurrence.Parse(StringOf(row["recurrence"]))
+		if err != nil || rule.Until() != d {
+			out["deadline"] = JSONOf(recurrence.ShiftDate(d, from, to))
+		}
 	}
 	if st := StringOf(row["start"]); st != "" && st != "someday" {
 		out["start"] = JSONOf(recurrence.ShiftDate(st, from, to))
@@ -284,6 +287,9 @@ func recordFields(row Entity, id, from, date string, now int64) map[string]json.
 	}
 	if StringOf(row["start"]) == "someday" {
 		rec["start"] = JSONOf("someday")
+	}
+	if StringOf(row["deadline"]) != "" {
+		rec["deadline"] = row["deadline"]
 	}
 	maps.Copy(rec, movedDates(row, from, date))
 	return rec

@@ -1,4 +1,7 @@
 {
+  "Follow task deadline": "Görevin son tarihini kullan",
+  "Custom end date": "Özel bitiş tarihi",
+  "Repeat forever": "Süresiz tekrarla",
   "Through year": "Bitiş yılı",
   "All dates ({count})": "Tüm tarihler ({count})",
   "No end date": "Bitiş tarihi yok",

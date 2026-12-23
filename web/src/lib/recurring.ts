@@ -190,7 +190,11 @@ function moveDue(due: Due | null, date: string): Due {
  */
 export function moveDates(series: Task, next: string, today: string): Record<string, unknown> {
   const out: Record<string, unknown> = { due: moveDue(series.due, next) }
-  if (series.deadline) out.deadline = shiftDate(series.deadline, occurrenceDate(series, today), next)
+  if (series.deadline) {
+    const parsed = parseRule(series.recurrence ?? '')
+    // An inclusive end equal to the deadline belongs to the whole series.
+    if (!parsed.ok || parsed.rule.until !== series.deadline) out.deadline = shiftDate(series.deadline, occurrenceDate(series, today), next)
+  }
   // A start date moves the same way; evening stays on the series (someday-and-evening D8).
   if (series.start && series.start !== 'someday') out.start = shiftDate(series.start, occurrenceDate(series, today), next)
   return out
@@ -204,6 +208,7 @@ export function shiftDate(date: string, from: string, to: string): string {
 /** Fields an occurrence record inherits from its series, on the occurrence date `date`. */
 export function recordFields(series: Task, date: string, now: number, today: string): Record<string, unknown> {
   const dates = moveDates(series, date, today)
+  if (series.deadline) dates.deadline ??= series.deadline
   return {
     title: series.title, description: series.description, project_id: series.project_id, parent_id: series.parent_id,
     priority: series.priority, labels: [...series.labels], position: series.position,

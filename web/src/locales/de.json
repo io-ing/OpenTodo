@@ -1,4 +1,7 @@
 {
+  "Follow task deadline": "Aufgabenfrist übernehmen",
+  "Custom end date": "Eigenes Enddatum",
+  "Repeat forever": "Unbegrenzt wiederholen",
   "Through year": "Bis Jahr",
   "All dates ({count})": "Alle Termine ({count})",
   "No end date": "Kein Enddatum",

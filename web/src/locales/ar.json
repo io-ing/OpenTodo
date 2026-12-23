@@ -1,4 +1,7 @@
 {
+  "Follow task deadline": "اتباع الموعد النهائي للمهمة",
+  "Custom end date": "تاريخ انتهاء مخصص",
+  "Repeat forever": "التكرار إلى أجل غير مسمى",
   "Through year": "حتى عام",
   "All dates ({count})": "كل التواريخ ({count})",
   "No end date": "بلا تاريخ انتهاء",

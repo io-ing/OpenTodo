@@ -532,7 +532,9 @@ func (e *engine) recurring(m *mergeRun, id string, b map[string]any) bool {
 	deadline, start := str("deadline"), str("start")
 	if deadline != "" {
 		rec["deadline"] = deadline
-		b["deadline"] = recurrence.ShiftDate(deadline, date, next)
+		if deadline != rule.Until() {
+			b["deadline"] = recurrence.ShiftDate(deadline, date, next)
+		}
 	}
 	if start != "" {
 		rec["start"] = start

@@ -11,7 +11,8 @@ import { Suspense, type KeyboardEvent, type RefObject, useEffect, useLayoutEffec
 import { lazy } from '../../lib/lazy'
 import { dueFromView, localDueOf, logicalToday, quickChoices, weekday } from '../../lib/dates'
 
-import { parseRule } from '../../lib/recurrence'
+import { RepeatEnd } from './RepeatEnd'
+import { canonicalOf, firstOccurrence, parseRule } from '../../lib/recurrence'
 import { ruleWords } from '../../lib/recurrenceWords'
 import type { WhenSegmentId } from '../../lib/facets'
 import type { Task } from '../../lib/types'
@@ -265,20 +266,27 @@ function RepeatPresets({ task, onOpen }: { task: Task; onOpen?: (id: string) => 
     { id: 'monthly', label: t('Every month on day {day}', { day }), rule: `every ${ordinal(day)}` },
     { id: 'yearly', label: t('Every year on {date}', { date: dt.formatDate(base, 'compact') }), rule: 'every year' },
   ].filter(p => interval === null || (p.id !== 'monthly' && p.id !== 'yearly')).map((p) => ({ ...p, canonical: (() => { const r = parseRule(p.rule); return r.ok ? r.canonical : p.rule })() }))
-  const current = presets.find((p) => p.canonical === task.recurrence)?.id ?? null
+  const saved = parseRule(task.recurrence ?? '')
+  const pattern = saved.ok ? canonicalOf({ ...saved.rule, until: null }) : null
+  const end = saved.ok ? saved.rule.until : task.deadline
+  const current = presets.find((p) => p.canonical === pattern)?.id ?? null
   const [custom, setCustom] = useState(false)
   useResetOnChange([task.id], () => setCustom(false))
   const showCustom = custom || (interval === null && !!task.recurrence && !current)
   return (
     <div className="space-y-3">
       {task.recurrence && <p className="text-body text-default" data-rule-words>{ruleWords(task.recurrence)}</p>}
+      {interval === null && saved.ok && !saved.rule.count && !task.completed_at && !task.series_id &&
+        <RepeatEnd key={task.id + task.recurrence + task.deadline} deadline={task.deadline}
+          date={task.due?.date ?? firstOccurrence(saved.rule, logicalToday())} until={end ?? ''}
+          save={until => act(recurrenceUndoable(task.id, canonicalOf({ ...saved.rule, until: until || null })))} />}
       {current && !showCustom && interval === null && <SavedRepeatDates task={task} />}
-      {interval !== null && !custom && <Suspense fallback={null}><RenewalDates key={task.id + task.recurrence + task.due?.date} task={task} interval={interval} /></Suspense>}
+      {interval !== null && !custom && <Suspense fallback={null}><RenewalDates key={task.id + task.recurrence + task.due?.date + task.deadline} task={task} interval={interval} /></Suspense>}
       <div role="radiogroup" aria-label={t('Repeat')} className="flex flex-col gap-1" data-repeat-presets>
         {presets.map((p) => (
           <button key={p.id} type="button" role="radio" aria-checked={current === p.id} data-preset={p.id}
             className={`flex min-h-8 items-center gap-2 rounded-control px-2 text-start text-body ${current === p.id ? 'bg-selected font-medium text-strong' : 'text-default hover:bg-sunken dark:hover:bg-raised'}`}
-            onClick={() => act(recurrenceUndoable(task.id, p.rule))}>
+            onClick={() => act(recurrenceUndoable(task.id, p.rule + (end ? ' until ' + end : '')))}>
             <Icon name={current === p.id ? 'check' : 'repeat'} size="xs" className={current === p.id ? '' : 'text-faint'} />{p.label}
           </button>
         ))}

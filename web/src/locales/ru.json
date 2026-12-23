@@ -1,4 +1,7 @@
 {
+  "Follow task deadline": "До срока задачи",
+  "Custom end date": "Своя дата окончания",
+  "Repeat forever": "Повторять бессрочно",
   "Through year": "До года",
   "All dates ({count})": "Все даты ({count})",
   "No end date": "Без даты окончания",

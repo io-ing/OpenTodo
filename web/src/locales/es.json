@@ -1,4 +1,7 @@
 {
+  "Follow task deadline": "Usar la fecha límite de la tarea",
+  "Custom end date": "Fecha de fin personalizada",
+  "Repeat forever": "Repetir indefinidamente",
   "Through year": "Hasta el año",
   "All dates ({count})": "Todas las fechas ({count})",
   "No end date": "Sin fecha de fin",

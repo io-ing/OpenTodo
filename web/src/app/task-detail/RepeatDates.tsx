@@ -27,6 +27,7 @@ export function RepeatDates({ rule, date, today, budget, renewal, clock }: {
   const finite = !!(bounded.until || bounded.count)
   const limit = page * (finite ? 120 : 12)
   const preview = walkOccurrences(bounded, date, today, budget.taken, date, bounded.until || '9999-12-31', d => d, budget.except, limit - 1)
+  if (bounded.until && date > bounded.until) return <p className="text-meta text-muted">{t('The end is before the start')}</p>
   const dates = [date, ...preview.dates]
   return (
     <div className="rounded-control bg-sunken px-3 py-2 text-meta tabular-nums" data-renewal-preview={renewal || undefined} data-recurrence-preview={!renewal || undefined}>

@@ -507,3 +507,18 @@ describe('rotating series', () => {
     }
   })
 })
+
+it('a series deadline stays fixed on completion and follows edits until a separate end is selected', async () => {
+  const id = await createTask({ title: 'Practice', due: { date: '2026-12-27' }, recurrence: 'every sunday' })
+  await updateTask(id, { deadline: '2027-04-01' })
+  await completeTask(id, { today: '2026-12-27' })
+  expect(await db.tasks.get(id)).toMatchObject({ due: { date: '2027-01-03' }, deadline: '2027-04-01', recurrence: 'every sunday until 2027-04-01' })
+  expect((await db.tasks.get(occurrenceId(id, '2026-12-27')))?.deadline).toBe('2027-04-01')
+  await updateTask(id, { deadline: '2027-05-01' })
+  expect((await db.tasks.get(id))?.recurrence).toBe('every sunday until 2027-05-01')
+  await updateTask(id, { deadline: null })
+  expect((await db.tasks.get(id))?.recurrence).toBe('every sunday')
+  await setRecurrence(id, 'every sunday until 2027-03-07')
+  await updateTask(id, { deadline: '2027-06-01' })
+  expect((await db.tasks.get(id))?.recurrence).toBe('every sunday until 2027-03-07')
+})

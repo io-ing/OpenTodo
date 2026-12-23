@@ -1,4 +1,7 @@
 {
+  "Follow task deadline": "タスクの期限に合わせる",
+  "Custom end date": "終了日を指定",
+  "Repeat forever": "無期限に繰り返す",
   "Through year": "終了年",
   "All dates ({count})": "すべての日付 ({count})",
   "No end date": "終了日なし",

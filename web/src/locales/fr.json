@@ -1,4 +1,7 @@
 {
+  "Follow task deadline": "Suivre l’échéance de la tâche",
+  "Custom end date": "Date de fin personnalisée",
+  "Repeat forever": "Répéter indéfiniment",
   "Through year": "Année de fin",
   "All dates ({count})": "Toutes les dates ({count})",
   "No end date": "Sans date de fin",

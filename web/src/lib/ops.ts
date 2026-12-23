@@ -5,6 +5,7 @@ import { db, entityTables, getMeta, localEpoch, setMeta, tableOf, type EntityRow
 import { dueToInstant, hhmmOf, logicalToday, todayISO } from './dates'
 import { resolveReminder, type ReminderPhrase } from './nlp/reminders'
 import { CLOCK_OFFSET_META, HLC_META, hlcLast, hlcNow, hlcReceive, hlcSeed, hlcSeedOffset, wins } from './hlc'
+import { repeatDeadlinePatch } from './repeatDeadline'
 import { compatibleRule, firstOccurrence, parseRule } from './recurrence'
 import { deadlineFireAt, relativeFireAt } from './reminderTime'
 import { defaultReminderChanges } from './defaultReminder'
@@ -1155,6 +1156,9 @@ export function planProjectChange(task: Task, all: Task[], patch: Partial<Omit<T
  */
 /** What else a patch writes on its task: un-parking on a date, ending a repetition with no date. */
 function fullPatch(task: Task | undefined, patch: Partial<Omit<Task, 'id' | '_clock'>>): Partial<Omit<Task, 'id' | '_clock'>> {
+  if (task && !('recurrence' in patch) && patch.due !== null && patch.deadline !== undefined) {
+    patch = { ...patch, ...repeatDeadlinePatch(task, patch.deadline) }
+  }
   // Scheduling a parked task un-parks it in the same batch (someday-and-evening D3).
   if (!('start' in patch) && patch.due && task?.start === 'someday') patch = { ...patch, start: null }
   // A recurrence rule needs a due date; clearing the date ends the repetition.

@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { localDueOf } from './dates'
+import { repeatDeadlinePatch } from './repeatDeadline'
 import { db } from './db'
 import { t } from './i18n'
 import { canEditTask, membershipMap } from './sharing'
@@ -34,11 +35,11 @@ export async function applyWindow(rows: Task[], range: TaskWindow, zone: string,
   const tasks = await db.tasks.bulkGet(rows.map(row => row.id))
   const changes = tasks.map((task, i) => {
     const old = rows[i]
-    if (!task || task.start !== old.start || task.deadline !== old.deadline || task.project_id !== old.project_id ||
+    if (!task || task.recurrence !== old.recurrence || task.start !== old.start || task.deadline !== old.deadline || task.project_id !== old.project_id ||
         (parentId && task.parent_id !== parentId) || skipReason(task, range, members, zone)) {
       throw new Error(t('The dates changed. Review the range again.'))
     }
-    return { entity: 'task' as const, entityId: task.id, patch: { ...range }, base: { start: task.start ?? null, deadline: task.deadline ?? null } }
+    return { entity: 'task' as const, entityId: task.id, patch: { ...range, ...repeatDeadlinePatch(task, range.deadline) }, base: { recurrence: task.recurrence, start: task.start ?? null, deadline: task.deadline ?? null } }
   })
   return applyBatch(changes, { source: 'bulk', label: t('Rescheduled') })
 }

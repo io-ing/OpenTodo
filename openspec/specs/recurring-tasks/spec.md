@@ -188,7 +188,7 @@ Today, Upcoming and project views SHALL show a recurring task once, at its curre
 - **THEN** the preview lists all nine remaining dates ending on 2027-01-21 and omits completed history
 
 ### Requirement: Deadline follows the series
-When a series moves to its next occurrence (by completion, skip or detaching), a deadline on the series SHALL move by the same number of calendar days as the due date moved. The completed occurrence record and a detached copy SHALL keep the deadline of the occurrence they were made from. The shift SHALL be a function of the old and new due dates computed on the device, so devices that complete the same occurrence offline converge on the same deadline.
+Unless the deadline equals the inclusive rule end, when a series moves to its next occurrence (by completion, skip or detaching), a deadline on the series SHALL move by the same number of calendar days as the due date moved. The completed occurrence record and a detached copy SHALL keep the deadline of the occurrence they were made from. The shift SHALL be a function of the old and new due dates computed on the device, so devices that complete the same occurrence offline converge on the same deadline.
 
 #### Scenario: Weekly report
 - **WHEN** a task with `every monday` due 2026-10-12 and the deadline 2026-10-14 is completed
@@ -205,6 +205,10 @@ When a series moves to its next occurrence (by completion, skip or detaching), a
 #### Scenario: Series without a deadline
 - **WHEN** a series without a deadline is completed
 - **THEN** no deadline operation is written and the series still has none
+
+#### Scenario: A fixed series end
+- **WHEN** the deadline equals the inclusive until date and the series advances
+- **THEN** the deadline SHALL stay fixed, including when skipping
 
 ### Requirement: Start date and evening on a series
 When a series moves to its next occurrence (by completion, skip or detaching), a start date on the series SHALL move by the same number of calendar days as the due date moved, and the evening flag SHALL stay on the series. The completed occurrence record and a detached copy SHALL keep the start and evening values of the occurrence they were made from. The shift SHALL be a function of the old and new due dates computed on the device, so devices that complete the same occurrence offline converge.
@@ -657,3 +661,14 @@ The monthly, quarterly and half-yearly editors SHALL show the current execution 
 #### Scenario: Unbounded dates
 - **WHEN** a user requests more dates without an end
 - **THEN** the preview grows without writing to the task
+
+### Requirement: Choose the series end
+The web repeat editor SHALL allow a deadline, an independent end date or no end for date-based series. A matching end and deadline SHALL track later deadline edits. New unbounded patterns with a deadline SHALL default to following it. Opening an existing series SHALL NOT write changes.
+
+#### Scenario: Weekly practice
+- **WHEN** the user links every Sunday starting December 27, 2026 to April 1, 2027
+- **THEN** the preview ends on March 28 and contains fourteen dates
+
+#### Scenario: Independent end
+- **WHEN** a different custom end is chosen
+- **THEN** subsequent deadline edits preserve that end

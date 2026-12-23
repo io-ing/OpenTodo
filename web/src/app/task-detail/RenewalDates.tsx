@@ -21,7 +21,7 @@ export default function RenewalDates({ task, interval }: { task: Task; interval:
   const [anchor, setDate] = useState(task.due?.date ?? today)
   const [annualDay, setAnnualDay] = useState(anchor.slice(5))
   const [notify, setNotify] = useState(interval !== 12)
-  const [until, setUntil] = useState(end)
+  const [until, setUntil] = useState(task.recurrence ? end : task.deadline ?? '')
   const [months, choose] = useState(interval)
   const yearly = months === 12
   const loaded = useLoadedReminderRows(yearly ? task.id : null)
@@ -91,11 +91,18 @@ export default function RenewalDates({ task, interval }: { task: Task; interval:
           <Field label={t('Ends')}><Input type="date" max="9999-12-31" className="w-full min-w-0 px-1" min={date} value={until}
             onChange={e => { setUntil(e.target.value); setError('') }} /></Field>
         </div>}
+        {yearly && task.deadline && <Field label={t('Custom end date')}><Input type="date" min={date} max="9999-12-31" value={until}
+          onChange={e => { setUntil(e.target.value); setError('') }} /></Field>}
+        {task.deadline && <div className="flex flex-wrap gap-1">
+          <Button size="sm" variant={until === task.deadline ? 'secondary' : 'ghost'} aria-pressed={until === task.deadline}
+            disabled={task.deadline < date} onClick={() => setUntil(task.deadline!)}>{t('Follow task deadline')} · {task.deadline}</Button>
+          <Button size="sm" variant={until ? 'ghost' : 'secondary'} aria-pressed={!until} onClick={() => setUntil('')}>{t('Repeat forever')}</Button>
+        </div>}
         {(invalid || error) && <ErrorText>{invalid || error}</ErrorText>}
         {date && parsed.ok && !invalid && <RepeatDates key={input + date} rule={parsed.rule} date={date} today={today}
           budget={budget} renewal clock={alert ? clock : undefined} />}
         <div className="flex items-center justify-end gap-2">
-          {!yearly && until && <Button size="sm" variant="ghost" onClick={() => { setUntil(''); setError('') }}>{t('No end date')}</Button>}
+          {!task.deadline && !yearly && until && <Button size="sm" variant="ghost" onClick={() => { setUntil(''); setError('') }}>{t('No end date')}</Button>}
           <Button size="sm" variant="primary" data-apply-renewal disabled={(yearly && loaded?.taskId !== task.id) || !date || !!invalid || !parsed.ok || !changed || saving} onClick={() => void apply()}>{t('Apply')}</Button>
         </div>
       </>}

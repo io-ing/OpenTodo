@@ -8,7 +8,7 @@ import { formatShort, logicalToday, weekday } from '../lib/dates'
 import { habitRule } from '../lib/habits'
 import { detachOccurrence } from '../lib/ops'
 import { skipOccurrence, recurrenceUndoable } from '../lib/undoActions'
-import { firstOccurrence, parseRule, previewOccurrences, RULE_SUGGESTIONS } from '../lib/recurrence'
+import { canonicalOf, firstOccurrence, parseRule, previewOccurrences, RULE_SUGGESTIONS } from '../lib/recurrence'
 import { loadQuickAddSettings, resolveDayMonthOrder, resolveLanguages } from '../lib/nlp'
 import { ruleFromText, type RepeatPhraseContext } from '../lib/nlp/repeatPhrase'
 import { ruleWords } from '../lib/recurrenceWords'
@@ -68,7 +68,12 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
   const phrases = useRepeatLanguages(today)
   // The rule the text means: as stored, or as quick add reads it in the user's languages.
   const read = useMemo(() => ruleFromText(draft, phrases), [draft, phrases])
-  const parsed = useMemo(() => (draft.trim() ? parseRule(read ?? draft) : null), [draft, read])
+  const parsed = useMemo(() => {
+    const value = draft.trim() ? parseRule(read ?? draft) : null
+    if (!value?.ok || value.rule.count || value.rule.until || task.recurrence || !task.deadline) return value
+    const rule = { ...value.rule, until: task.deadline }
+    return { ...value, rule, canonical: canonicalOf(rule) }
+  }, [draft, read, task.recurrence, task.deadline])
   // Completion-relative dates depend on when the user completes the current task.
   const due = task.due?.date ?? (parsed?.ok ? firstOccurrence(parsed.rule, today) : today)
   const preview = parsed?.ok && parsed.rule.afterCompletion
@@ -81,7 +86,7 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
 
   const commit = async () => {
     setNotice(null)
-    const res = await recurrenceUndoable(task.id, read ?? draft)
+    const res = await recurrenceUndoable(task.id, parsed?.ok ? parsed.canonical : read ?? draft)
     if (!res.ok) setError(res.error)
     else {
       setError(null)
