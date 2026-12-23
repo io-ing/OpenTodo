@@ -2,6 +2,8 @@
 // Date and time fields (date-time-preferences 3.2, 3.3): typed input in the user's
 // format, the keyboard-operable calendar and the quarter-hour suggestions.
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { applyLanguagePreference } from '../../lib/i18n'
+import { chinaDay } from './chinaCalendar'
 import { setDateTime } from '../../lib/dates'
 import { key, render, type, waitFor } from '../../ui/test-utils'
 import { CalendarGrid, DateField } from './DateField'
@@ -151,4 +153,39 @@ describe('accessibility (axe-core in happy-dom)', () => {
     expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
     await unmount()
   })
+})
+
+it('wheels across years without picking a day or swallowing browser zoom, and damps trackpad inertia', async () => {
+  const onPick = vi.fn()
+  await applyLanguagePreference('zh', ['zh-CN'])
+  const { container, unmount } = await render(<CalendarGrid value="2026-12-31" prefs={dm24()} onPick={onPick} />)
+  try {
+    const table = container.querySelector('table')!
+    const wheel = (deltaY: number, ctrlKey = false) => {
+      const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true })
+      // happy-dom's WheelEvent extends UIEvent and omits MouseEvent modifiers.
+      Object.defineProperty(event, 'ctrlKey', { value: ctrlKey })
+      return table.dispatchEvent(event)
+    }
+    const cursor = () => container.querySelector('[data-date][tabindex="0"]')?.getAttribute('data-date')
+    expect(wheel(100, true)).toBe(true)
+    expect(wheel(100)).toBe(false)
+    await waitFor(() => cursor() === '2027-01-31')
+    await waitFor(() => !!table.querySelector('[data-lunar]'))
+    expect(table.querySelector('[data-date="2027-01-01"]')?.getAttribute('aria-label')).toContain('元旦放假')
+    expect(table.querySelector('[data-date="2027-01-31"] [data-cn-day]')?.textContent).toBe('班')
+    for (let i = 0; i < 15; i++) wheel(-8)
+    await waitFor(() => cursor() === '2026-12-31')
+    expect(onPick).not.toHaveBeenCalled()
+    expect(chinaDay('2027-02-13')?.badge).toBe('休')
+    expect(chinaDay('2027-02-14')?.badge).toBe('班')
+    expect(chinaDay('2026-10-10')?.badge).toBe('班')
+    expect(chinaDay('2028-01-01')?.badge).toBeUndefined()
+  } finally {
+    await unmount()
+    await applyLanguagePreference('en', ['en-US'])
+  }
+  const plain = await render(<CalendarGrid value="2027-01-01" prefs={dm24()} onPick={onPick} />)
+  expect(plain.container.querySelector('[data-lunar]')).toBeNull()
+  await plain.unmount()
 })

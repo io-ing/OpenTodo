@@ -19,6 +19,7 @@ import { AttachmentsRow } from './AttachmentsRow'
 import { ConversationTabs } from './ConversationTabs'
 import { FieldsGroup } from './FieldsGroup'
 import { BillingSlot } from './BillingSlot'
+import { RecurringScheduleSlot } from './RecurringScheduleSlot'
 import { Subtasks } from './Subtasks'
 import { TaskActionsMenu } from './TaskActionsMenu'
 import { TaskFacts } from './TaskFacts'
@@ -143,6 +144,7 @@ export function TaskPageView({ taskId, userId, readOnly: viewer, projects, label
           {/* Billable and the billing text, for people with Billing on (billable-tasks). */}
           <BillingSlot task={task} readOnly={locked} />
           <Subtasks task={task} items={m.children} progress={m.progress} readOnly={locked} boxed onToggle={m.toggle} onOpen={onOpen} />
+          <RecurringScheduleSlot task={task} readOnly={locked} />
           <AttachmentsRow taskId={task.id} userId={userId} role={roleOf(task.project_id, m.memberships ?? new Map())} dropTarget={root} />
           <ConversationTabs task={task} userId={userId} readOnly={readOnly} onOpen={onOpen} composerHost={footer} page />
           {/* Above the sticky tab bar (z 5), under the page header (z 10): pinned over the thread, the

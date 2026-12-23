@@ -17,6 +17,10 @@ The **New view** page (`g` then `f`, **New view** in the views list or the sideb
 
 Queries run entirely on your device, over the data the app already holds: they work offline, make no network request, and the results update live as you edit tasks or as changes from your other devices arrive.
 
+## Tasks without dates
+
+Open **Views → No dates** to find tasks with no due date, no start date and no deadline. The filter is `no date & no start & no deadline`; a date without a time of day still counts as a date, and **Someday** is excluded. Creation and completion timestamps and duration estimates are not scheduling dates. Use **Save as view** to keep and pin this filter. It works offline and updates when a task gains or loses a date.
+
 ## Grammar
 
 ```text

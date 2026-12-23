@@ -2,7 +2,6 @@ import { type ReactNode, useMemo } from 'react'
 import { Icon, type IconName, Kbd, Menu, MenuItem, ReadAs, SIDEBAR_HEADING, SidebarItem, StatusDot, Tooltip } from '../ui'
 import { orderDestinations, readAppearance, type DestinationId, type Promotable } from '../lib/appearance'
 import { useAssistantStatus } from '../lib/assistantStatus'
-import { readCalendarMode } from '../lib/calendarMode'
 import { formatInstant } from '../lib/dates'
 import { formatUnread } from '../lib/feed'
 import { useHabitsEnabled } from '../lib/habitPrefs'
@@ -63,7 +62,7 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   const promoted = appearance.sidebar ?? []
   const unreadBadge = unreadTotal > 0 ? <UnreadBadge n={unreadTotal} label={t('unread updates')} /> : undefined
   // The weekly review (stats-and-review): when the last one was, and a marker once it is due.
-  const method = readMethodMode(prefsRow), calendarMode = readCalendarMode()
+  const method = readMethodMode(prefsRow), calendarMode = 'month' as const
   // More carries no marker (sidebar-v2 D7): the dot sits on the Review entry, the unread badge on Updates.
   const { text: reviewText, marker: reviewDot } = reviewMarker(review, method, today)
   // Each More destination once, as data: an item in the inline group, or a menu item
@@ -72,7 +71,7 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   const more = moreEntries.map((m) => ({ ...m, node: item(m.route, m.label, m.icon, undefined, m.badge, m.tip) }))
   const primaryExtra = all ? [] : more.filter((m) => m.id !== 'ask' && promoted.includes(m.id as Promotable))
   const rest = all ? [] : more.filter((m) => !primaryExtra.includes(m))
-  // The phone drawer lists only what the tab bar lacks (phone-v2 D7): Anytime, Calendar and Views.
+  // The phone drawer lists only what the tab bar lacks (phone-v2 D7): Anytime, Calendar, Timeline and Views.
   const primary = orderedPrimary([...primaryDestinations(calendarMode, counts).filter((d) => routeOn(d.route, on) && (!all || COMBINED_VIEWS.has(d.route.view))).map((d) => ({ id: d.id, node: item(d.route, d.label, d.icon, d.count), view: d.route.view })),
     ...primaryExtra.map((m) => ({ id: m.id, node: m.node, view: m.route.view }))], prefsRow?.sidebar_order ?? '', drawer)
   return { item, primary, rest }
@@ -147,7 +146,7 @@ function reviewMarker(review: Review | null | undefined, method: MethodMode, tod
 type PrimaryRow = { id: string; node: ReactNode; view: Route['view'] }
 
 /**
- * The primary destinations as drawn (sidebar-polish D3): the fixed six and the promoted
+ * The primary destinations as drawn (sidebar-polish D3): the fixed seven and the promoted
  * ones follow the user's order; the phone drawer then leaves out what the tab bar holds.
  */
 function orderedPrimary(rows: PrimaryRow[], order: string, drawer: boolean): PrimaryRow[] {
@@ -164,7 +163,7 @@ const TAB_BAR_VIEWS = new Set<Route['view']>(['inbox', 'today', 'upcoming'])
 
 /**
  * The primary destinations (app-shell "Sidebar structure", fewer-destinations D7), in
- * every "How you work" mode: Inbox, Today, Upcoming, Anytime, Calendar and Views.
+ * every "How you work" mode: Inbox, Today, Upcoming, Anytime, Calendar, Timeline and Views.
  */
 function primaryDestinations(calendarMode: Route['view'], counts: { inbox?: number; today?: number }): { id: string; route: Route; label: string; icon: IconName; count?: number }[] {
   return [
@@ -172,7 +171,8 @@ function primaryDestinations(calendarMode: Route['view'], counts: { inbox?: numb
     { id: 'today', route: { view: 'today' }, label: t('Today'), icon: 'calendar-check', count: counts.today },
     { id: 'upcoming', route: { view: 'upcoming' }, label: t('Upcoming'), icon: 'calendar-days' },
     { id: 'anytime', route: { view: 'anytime' }, label: t('Anytime'), icon: 'coffee' },
-    { id: 'calendar', route: { view: calendarMode } as Route, label: t('Calendar'), icon: 'calendar-range' },
+    { id: 'calendar', route: { view: calendarMode } as Route, label: t('Calendar'), icon: 'calendar-days' },
+    { id: 'timeline', route: { view: 'timeline' }, label: t('Timeline'), icon: 'calendar-range' },
     { id: 'views', route: { view: 'views' }, label: t('Views'), icon: 'rows-3' },
   ]
 }

@@ -36,7 +36,7 @@ describe('one Calendar destination', () => {
     await waitFor(() => localStorage.getItem('ot.calendar.mode') === 'week', 'the mode remembered')
     expect(localStorage.getItem('ot.calendar.mode')).toBe('week')
     expect(readCalendarMode()).toBe('week')
-    expect(parseRoute('/calendar')).toEqual({ view: 'week' })
+    expect(parseRoute('/calendar')).toEqual({ view: 'month' })
     expect(r.container.querySelector('[data-calendar-page="week"]')).toBeTruthy()
     // The page fills the column and its grid scrolls: on a phone the add button's room is at the end of that scroller (phone-fab-scroll-room).
     expect(r.container.querySelector('[data-calendar-page="week"]')!.classList.contains('page-fill')).toBe(true)
@@ -52,7 +52,7 @@ describe('one Calendar destination', () => {
     await r.rerender(<CalendarView mode="day" />)
     await waitFor(() => readCalendarMode() === 'day', 'Day remembered')
     expect(readCalendarMode()).toBe('day')
-    expect(parseRoute('/calendar')).toEqual({ view: 'day' })
+    expect(parseRoute('/calendar')).toEqual({ view: 'month' })
     await r.unmount()
   })
 

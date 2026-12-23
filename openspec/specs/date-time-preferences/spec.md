@@ -189,3 +189,50 @@ The day an instant belongs to (a completion, a creation, a finished Daily check)
 #### Scenario: Completion after the day start
 - **WHEN** the day start is `04:00` and a task has `completed_at` at 04:00 on Thursday 15 October
 - **THEN** its logical day is Thursday 15 October
+
+### Requirement: Editing a selected picker date
+The web picker SHALL show an editable numeric date including its year on focus and keep the localized weekday label at rest. It SHALL accept Chinese month and day edits with an optional year and weekday, preserving the selected year when omitted. Focus alone SHALL never write. Valid edits SHALL use existing offline operations and converge by normal sync.
+
+#### Scenario: Edit a past day
+- **WHEN** a user changes November 2, 2026 to November 3 in December 2026, even with the previous Chinese weekday suffix
+- **THEN** the picker saves November 3, 2026 and displays its correct weekday
+
+#### Scenario: Reject impossible dates
+- **WHEN** a user enters February 29 in 2027
+- **THEN** the picker reports the error and preserves the saved date
+
+### Requirement: Stable task date field during save
+Task date controls SHALL display the submitted date or an empty field while the local write is pending, including during tab switches. A failed write SHALL restore the saved value and report the error. Offline operations and sync convergence SHALL use existing date edits.
+
+#### Scenario: Clearing Do on before switching to Start
+- **WHEN** a user deletes the execution date and presses the Start tab
+- **THEN** the previous date never reappears during the switch and Start keeps its own value
+
+### Requirement: Browse date picker months by wheel
+The shared date picker SHALL navigate months on vertical wheel motion over its calendar, preserving selection, outside scrolling and modified zoom gestures. Chinese users SHALL see mainland holiday and make-up workday markers with accessible names.
+
+#### Scenario: Browse across New Year
+- **WHEN** the user wheels down from December 2026
+- **THEN** January 2027 appears without committing a date and the Chinese picker labels January 1 as a holiday and January 31 as a workday
+
+#### Scenario: Trackpad inertia
+- **WHEN** a vertical swipe produces a stream of small deltas
+- **THEN** a single gesture advances one month and reversing direction allows returning
+
+### Requirement: Chinese calendar day annotations
+In Chinese, calendar days SHALL show a festival name, otherwise a solar term, otherwise the lunar day or month name on day one. A workday or rest badge SHALL remain independent. The full description SHALL retain coinciding information.
+
+#### Scenario: Spring Festival is distinct from the start of the break
+- **WHEN** February 2027 is shown in Chinese
+- **THEN** February 5 shows New Year's Eve, February 6 shows Spring Festival, February 7 shows the second lunar day, and each has a rest badge
+
+#### Scenario: Non-Chinese calendar
+- **WHEN** another interface language is selected
+- **THEN** the day cells retain the original labels
+
+### Requirement: Stable date editor layout
+The project schedule SHALL keep its frame and date field controls at a stable position when switching from range to deadline and selecting a date. A short screen SHALL allow scrolling within the editor while keeping its field controls reachable.
+
+#### Scenario: Set only a deadline
+- **WHEN** a user opens a project's schedule, chooses Deadline and picks a calendar day
+- **THEN** the deadline is saved without setting Start or changing Do on, and the editor stays on the same side of the screen without scrolling the field buttons out of view

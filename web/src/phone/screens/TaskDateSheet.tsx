@@ -9,6 +9,8 @@ import type { Task } from '../../lib/types'
 import { Button, Dialog, Icon, type IconName } from '../../ui'
 import { act } from '../../app/actionError'
 import { useDateTimeFormat } from '../../app/DateTimePrefsProvider'
+import { useRoute } from '../../app/router'
+import { ProjectSchedule } from '../../app/task-detail/ProjectSchedule'
 import { TimeOfDay } from '../../app/task-detail/WhenControl'
 import { calendarEditWithUndo, parkWithUndo, setDueWithUndo } from '../../app/undoable'
 import { useSlotChoices } from '../../app/task-list/RowSwipe'
@@ -27,6 +29,7 @@ export function TaskDateSheet({ task, schedule = false, readOnly = false, onClos
   readOnly?: boolean
   onClose: () => void
 }) {
+  const project = useRoute().view === 'project'
   const viewer = useViewerZone()
   // A due fixed to a zone is read and edited in that zone's clock, as on the desktop (zone-time-field).
   const zone = task.due?.tz ?? viewer
@@ -49,6 +52,11 @@ export function TaskDateSheet({ task, schedule = false, readOnly = false, onClos
   }
   const clear = task.due ? () => { act(setDueWithUndo(task.id, null)); onClose() } : undefined
 
+  if (project && schedule && !readOnly) return (
+    <Dialog title={t('Schedule')} placement="bottom" onClose={onClose} testId="phone-date-sheet">
+      <div data-facet-editor className="h-[min(42rem,calc(80dvh-5rem))]"><ProjectSchedule task={task} /></div>
+    </Dialog>
+  )
   return (
     <Dialog title={t('Do on')} placement="bottom" onClose={onClose} testId="phone-date-sheet"
       actions={clear && !readOnly ? <Button variant="danger" size="sm" onClick={clear} data-date-clear>{t('Clear')}</Button> : undefined}>

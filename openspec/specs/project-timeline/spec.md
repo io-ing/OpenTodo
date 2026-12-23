@@ -6,11 +6,11 @@ A per-project timeline that draws each open task as a bar between its start, due
 ## Requirements
 
 ### Requirement: Timeline layout of a project
-Every project SHALL offer a timeline layout beside list and board: one row per open task in list order, grouped under its sections with subtasks indented, a horizontal axis of days or weeks with a today line, sticky row labels, horizontal scrolling and `[`, `]` and `t` to move the visible range. With a mouse from 768 px, rows SHALL have the list's comfortable height with titles at body size; narrower screens and touch screens follow "Timeline on narrow screens". Section and "Unscheduled" headings SHALL be drawn as the list's group bars (sentence case, the name and the number of rows). The today line SHALL use the accent colour, with a "Today" mark on the axis above it, and a week column SHALL be labelled with its date range. It SHALL render from local data, work offline, and update live as local or synced changes arrive.
+Every project SHALL offer a timeline layout beside list and board: one row per structural task, completed tasks included in list order, grouped under its sections with subtasks indented, a horizontal axis of days or weeks with a today line, sticky row labels, horizontal scrolling and `[`, `]` and `t` to move the visible range. With a mouse from 768 px, rows SHALL have the list's comfortable height with titles at body size; narrower screens and touch screens follow "Timeline on narrow screens". Section and "Unscheduled" headings SHALL be drawn as the list's group bars (sentence case, the name and the number of rows). The today line SHALL use the accent colour, with a "Today" mark on the axis above it, and a week column SHALL be labelled with its date range. It SHALL render from local data, work offline, and update live as local or synced changes arrive.
 
 #### Scenario: Open the timeline offline
 - **WHEN** the device is offline and the user switches a project to its timeline
-- **THEN** every open task of the project is listed in list order with its bar, and completing one on this device removes its row at once
+- **THEN** every structural task of the project is listed in list order with its bar, and completing one on this device marks its row completed at once
 
 #### Scenario: Remote change updates a bar
 - **WHEN** another device moves a task's deadline and this device syncs
@@ -29,7 +29,7 @@ Every project SHALL offer a timeline layout beside list and board: one row per o
 - **THEN** the rows sit under a group bar reading "Kitchen" and "4", in sentence case
 
 ### Requirement: Bars from start, due and deadline
-A task's bar SHALL span from the earliest to the latest of its start date, due date (in the viewer's zone) and deadline; a single date is a one-day bar. A bar SHALL be drawn as a soft fill of the project's palette hue with a 3 px solid hue edge on its leading side, and the part of a bar before today SHALL be dimmed to the faint tone. A bar at least 96 px wide SHALL show the task's title inside it in the strong text tone; a shorter bar SHALL be followed by its length in days. The due day SHALL be marked inside the bar when it is not one of its ends, and the deadline SHALL be marked by a diamond at its day in the warning tone, followed by "Deadline" and its date when the bar has no other label after it. A task with none of the three, or a `someday` start, SHALL be listed in an "Unscheduled" group at the end with no bar. A task SHALL be late when its deadline or its due day lies before today; a late bar SHALL use the overdue tone for its fill, edge and diamond, taking precedence over the hue, and SHALL be followed by "n days late", counted from the deadline when it has passed and from the due day otherwise. The note after a bar (its length, "n days late" or the deadline) SHALL start just after the bar unless it would cross the today line, in which case it SHALL start just past the line; and when it would run past the end of the axis it SHALL end just before the bar instead, so a note never covers the today line or leaves the axis.
+A task's bar SHALL span from the earliest to the latest of its start date, due date (in the viewer's zone) and deadline; a single date is a one-day bar. A bar SHALL be drawn as a soft fill of the project's palette hue with a 3 px solid hue edge on its leading side, and the part of a bar before today SHALL be dimmed to the faint tone. A bar at least 96 px wide SHALL show the task's title inside it in the strong text tone; a shorter bar SHALL be followed by its length in days. The due day SHALL be marked inside the bar when it is not one of its ends, and the deadline SHALL be marked by a diamond at its day in the warning tone, followed by "Deadline" and its date when the bar has no other label after it. A standalone task with none of the three, or a `someday` start, SHALL be listed in an "Unscheduled" group at the end with no bar. A task SHALL be late when its deadline or its due day lies before today; a late bar SHALL use the overdue tone for its fill, edge and diamond, taking precedence over the hue, and SHALL be followed by "n days late", counted from the deadline when it has passed and from the due day otherwise. The note after a bar (its length, "n days late" or the deadline) SHALL start just after the bar unless it would cross the today line, in which case it SHALL start just past the line; and when it would run past the end of the axis it SHALL end just before the bar instead, so a note never covers the today line or leaves the axis.
 
 #### Scenario: All three dates
 - **WHEN** a task starts on the 3rd, is due on the 10th and has a deadline on the 14th
@@ -41,7 +41,7 @@ A task's bar SHALL span from the earliest to the latest of its start date, due d
 
 #### Scenario: Someday
 - **WHEN** a task's start is `someday`
-- **THEN** it is listed under "Unscheduled" without a bar, whatever its other dates
+- **THEN** it has no bar and stays in its branch if related to another visible task, otherwise under "Unscheduled"
 
 #### Scenario: Bar in the project hue
 - **WHEN** the project is violet and a task's bar runs from the 12th to the 16th with today the 14th
@@ -163,3 +163,46 @@ The timeline SHALL offer three buttons on the grid's top edge, over the corner w
 #### Scenario: Nothing between the quick add and the grid
 - **WHEN** a project in the timeline layout is opened at 1280 px
 - **THEN** the grid starts right under the quick add, with Earlier, Today and Later on its top edge and no zoom, hint or range row above it
+
+### Requirement: Whole plan navigation
+The timeline SHALL initially fit its dated tasks, recorded history and finite recurring plans. An unbounded series SHALL initially extend one year ahead. Users SHALL be able to zoom, choose a range and continue scrolling beyond its edges. These derived views SHALL work offline and update after sync without writes.
+
+#### Scenario: A year of weekly training
+- **WHEN** a project includes a year of weekly training and completed work from last year
+- **THEN** its overview includes the history and every planned week, with no silent 31-occurrence truncation
+
+### Requirement: Repeating lanes and completed bars
+A repeating task SHALL occupy one lane containing its recorded, current and projected occurrences. Completed bars SHALL use planned dates and a completed style, never a late style. Selecting an occurrence SHALL reveal its planned and actual completion dates. Calendar-based future occurrences SHALL offer single-occurrence move and skip through existing offline operations and Undo; synced edits SHALL converge as in the calendar.
+
+#### Scenario: Late completion
+- **WHEN** Monday's training was completed on Wednesday
+- **THEN** its completed block stays on Monday and its details show Wednesday's completion
+
+#### Scenario: Single occurrence move
+- **WHEN** one future training is moved to Friday
+- **THEN** only that occurrence changes, without duplicating its original projection, and Undo restores it
+
+### Requirement: All projects timeline
+The global Calendar SHALL offer a directly accessible All projects timeline button. Its timeline SHALL group non-archived accessible projects of the current workspace, including completed tasks and projected recurring occurrences, using the project timeline range and detail controls. It SHALL read local data, work offline and update after sync without generating future task records.
+
+#### Scenario: Compare projects
+- **WHEN** the user opens All projects timeline from Calendar on desktop or phone
+- **THEN** tasks of all active accessible projects share one time axis, grouped by project, with completed history and future recurring plans
+
+#### Scenario: Read-only project
+- **WHEN** the combined timeline includes a project the user can only view
+- **THEN** its tasks can be inspected but cannot be rescheduled or skipped
+
+### Requirement: Direct project layout navigation
+A project SHALL expose List, Board, Timeline and Calendar as directly selectable buttons in every layout on desktop and phone. The current layout SHALL be indicated accessibly and changes SHALL keep the project and existing device-local layout persistence.
+
+#### Scenario: One click per layout
+- **WHEN** a user clicks any project layout button, including while Calendar is open
+- **THEN** that layout opens immediately without first opening a menu
+
+### Requirement: Folding timeline tasks
+Both timelines SHALL let viewers toggle a parent with one accessible button, including on phones. Collapsed descendants and their arrows SHALL leave the grid while the full axis stays fixed. Related undated rows SHALL stay in their branch. Timeline folds SHALL be shared on this device across timelines, independent of list preferences, work offline and never sync. Project timelines SHALL support expanding to a level and toggling all branches.
+
+#### Scenario: Reopen a branch
+- **WHEN** a nested branch is folded, its parent is folded and that parent is reopened
+- **THEN** the nested branch stays folded and the other children reappear

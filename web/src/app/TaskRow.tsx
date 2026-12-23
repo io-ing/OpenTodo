@@ -33,6 +33,7 @@ import { WorkspaceMark } from './WorkspaceMark'
 import { useTaskWorkspace } from '../lib/allWorkspaces'
 import { workspaceLabel } from '../lib/workspaces'
 import type { RowImplied } from '../lib/listGroups'
+import { projectDates } from '../lib/projectDates'
 import { describeDeadline, describeDue, formatDate, formatTime, localDueOf, logicalToday, zoneHint, type ResolvedDateTime } from '../lib/dates'
 import { formatMinutes } from '../lib/duration'
 import type { Progress } from '../lib/subtasks'
@@ -448,6 +449,7 @@ function RowLine({ m, projectMark, projectColumn, slotsOff }: { m: MetaValues; p
 }
 
 export interface TaskRowProps {
+  projectList?: boolean
   contextual?: boolean
   /** The list has another visible top-level group before this row. */
   groupSeparator?: boolean
@@ -765,7 +767,7 @@ function rowDeadline(task: Task, off: boolean, asDate: boolean, resolved: Resolv
   return { deadline: asDate ? { ...countdown, label: formatDate(task.deadline!, 'compact', resolved) } : countdown, deadlineLabel }
 }
 
-function FullRow({ task, contextual = false, project, labels = [], assignee, assignedToMe = false, selected, showProject, depth = 0, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEditTitle, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, logbook = false, expanded = false, onExpand, layout, edge, notes = false, score }: TaskRowProps) {
+function FullRow({ task, projectList, contextual = false, project, labels = [], assignee, assignedToMe = false, selected, showProject, depth = 0, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEditTitle, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, logbook = false, expanded = false, onExpand, layout, edge, notes = false, score }: TaskRowProps) {
   const card = shape === 'card'
   // The row's layout (row-layouts D1): the list's own choice, else the account's; a card keeps its shape.
   const accountLayout = useAccountRowLayout()
@@ -782,10 +784,10 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
   const done = !!task.completed_at
   // Start dates, Someday and This Evening (someday-and-evening D2): they say why a
   // task is in Later, or in Today without a date.
-  const start = task.start ?? null
-  const span = spanOf(task)
-  const startText = done || !start || hides('start') || (start === 'someday' && implied?.someday) ? null : startWords(start, span, dt.resolved)
-  const { deadline, deadlineLabel } = rowDeadline(task, done || hides('deadline'), deadlineDates, dt.resolved)
+  const start = task.start ?? null, span = spanOf(task)
+  const windowText = projectList ? projectDates(task, hidden, dt.resolved) : null
+  const startText = windowText ?? (done || !start || hides('start') || (start === 'someday' && implied?.someday) ? null : startWords(start, span, dt.resolved))
+  const { deadline, deadlineLabel } = rowDeadline(task, !!windowText || done || hides('deadline'), deadlineDates, dt.resolved)
   // The column (rows-v2 D2, D3): the due time, else the deadline countdown; the line never repeats it.
   const column = timeColumn && !card && !hides('date') && !detailed
   const timeInColumn = column && !!due?.time

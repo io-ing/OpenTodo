@@ -3,6 +3,7 @@
 // page read (`describeDue`, the subtask progress, the project), in a fixed order:
 // when, subtasks, repeat, project, labels. At most four. The list's Show on rows can
 // leave out the date, the project and the labels (OpenSpec change phone-row-labels).
+import { projectDates } from '../lib/projectDates'
 import { addDaysISO, describeDue } from '../lib/dates'
 import type { ResolvedDateTime } from '../lib/dates'
 import { t } from '../lib/i18n'
@@ -19,6 +20,7 @@ export function shownTitle(task: Pick<Task, 'title' | '_e2ee'>): string {
 
 /** What one row's facts are read from: the day, and the task's own project and subtask progress. */
 export interface FactsOf {
+  projectList?: boolean
   today: string
   zone?: string
   dateTime?: ResolvedDateTime
@@ -45,6 +47,8 @@ export function factsOf(task: Task, implied: ListRow['implied'], of: FactsOf): P
     const text = sameDay ? due.time : yesterday ? [t('Yesterday'), due.time].filter(Boolean).join(' ') : due.label
     if (text) facts.push({ id: 'due', text, tone: due.tone === 'overdue' ? 'danger' : due.tone === 'today' ? 'accent' : undefined })
   }
+  const windowText = of.projectList && projectDates(task, of.hidden, of.dateTime)
+  if (windowText) facts.push({ id: 'window', text: windowText, icon: 'calendar-range' })
   const sub = of.progress
   if (sub && sub.total > 0) facts.push({ id: 'subtasks', text: `${sub.done}/${sub.total}`, icon: 'list-checks' })
   if (task.recurrence) facts.push({ id: 'repeat', text: task.recurrence, icon: 'repeat' })

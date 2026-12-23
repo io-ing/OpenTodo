@@ -1,10 +1,5 @@
-// The facts column of the task page (OpenSpec changes task-full-page, design D1, and
-// task-facts-set-only): the facts the task has, as labelled rows in up to four groups
-// (schedule, details, labels, project), in the list row's words, and one Add menu for
-// the rest, so the column lists what is set (interface guide rule 3). Every row opens
-// the same popover editor as the panel's facet parts (Facets.tsx), anchored to the
-// row, and writes the same operation; a fact picked from Add shows its row while its
-// editor is open.
+// Editable dates stay in the schedule group. Other empty properties open from Add.
+// Each fact uses the same anchored editor as the task panel.
 import type { ReactNode } from 'react'
 import { t } from '../../lib/i18n'
 import { Icon } from '../../ui'
@@ -21,7 +16,7 @@ export function TaskFacts({ attachTo, ...props }: PropertiesProps & { attachTo?:
   const row = (f: Fact) => {
     const fixed = readOnly || f.fixed || (f.id === 'origin' && parts.get('origin')?.fixed)
     const content = f.value ?? f.empty
-    const cls = `flex min-h-8 min-w-0 items-center gap-2 rounded-control px-1.5 text-start text-body ${f.value === null ? 'text-faint' : f.tone ?? 'text-default'}`
+    const cls = `flex min-h-8 min-w-0 items-center gap-2 rounded-control px-1.5 text-start text-body ${f.value === null ? 'text-muted' : f.tone ?? 'text-default'}`
     return (
       <div key={f.id} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2" data-fact={f.id}>
         <span className="truncate text-meta text-muted">{f.label}</span>

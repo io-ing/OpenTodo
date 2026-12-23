@@ -205,6 +205,11 @@ export const listEnv = (name, fallback = '') => (process.env[name] ?? fallback).
  * on a phone, from the project menu's Layout item, which opens the four (menus-one-order).
  */
 export async function chooseProjectLayout(page, name) {
+  const direct = page.locator('[data-project-layouts]').getByRole('radio', { name, exact: true })
+  if (await direct.isVisible().catch(() => false)) {
+    await direct.click()
+    return
+  }
   const display = page.locator('[data-page-header] [data-display-trigger]').first()
   if (await display.isVisible().catch(() => false)) {
     await display.click()

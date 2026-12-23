@@ -4,7 +4,7 @@
 // Selection and opening stay with the list (j / k / Enter); this view adds the
 // axis, the bars and the date edits, each one batch of ordinary field ops.
 // physical-file: a time axis drawn from computed left offsets, kept left to right in a dir="ltr" box (arabic-rtl D8).
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Button, DESKTOP_HEADER_QUERY, Icon, ReadAs, useMediaQuery } from '../ui'
 import { addDaysISO, daysBetweenISO, formatDate, viewedTask, formatDateRange, monthName } from '../lib/dates'
 import { isBlocked } from '../lib/dependencies'
@@ -12,13 +12,17 @@ import { getTask } from '../lib/localData'
 import { beginDrag, dropTargetAt, edgeStep } from '../lib/dnd'
 import { calendarEditUndoable } from '../lib/undoActions'
 import { calendarEditWithUndo } from './undoable'
-import { axis, dayOffset, edges, shiftDates, spanOf, touchGrab, type Span, type Zoom } from '../lib/timeline'
+import { dayOffset, edges, shiftDates, spanOf, touchGrab, type Span, type Zoom } from '../lib/timeline'
 import type { Task } from '../lib/types'
 import { useDateTimeFormat } from './DateTimePrefsProvider'
 import { useShortcutScope } from './shortcuts'
 import { t } from '../lib/i18n'
 import { act, reportActionError } from './actionError'
-import { useTimelineZoom } from './timelineZoom'
+import { setTimelineZoom } from './timelineZoom'
+import { usePlanAxis } from './usePlanAxis'
+import { PlanRangeDialog } from './PlanRangeDialog'
+import { planEntries, type PlanEntry } from '../lib/learningPlan'
+import { PlanOccurrence, occurrenceState } from './task-detail/PlanOccurrence'
 
 // The list's comfortable row (precision-boards-timeline D5); bars are 24 px inside it.
 // The axis, the group bars and the lane a bar sits in keep this height everywhere.
@@ -44,12 +48,10 @@ const LABEL_MIN_PX = 96
 export interface TimelineGroup {
   key: string
   heading: string | null
-  rows: { task: Task; depth: number }[]
+  rows: { task: Task; depth: number; hasChildren?: boolean; collapsed?: boolean }[]
 }
 
-interface Line {
-  task: Task
-  depth: number
+type Line = TimelineGroup['rows'][number] & {
   span: Span | null
   /** Task rows and group bars drawn above this line, for the arrows. */
   rowsAbove: number
@@ -111,11 +113,27 @@ function edgeScrollX(grid: () => HTMLElement | null, inset: () => number): { at:
   }
 }
 
-export function TimelineView({ groups, today, zone, editable, selectedId, onSelect, onOpen, byId, hue }: {
+function TimelineFold({ title, collapsed, onToggle }: { title: string; collapsed: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" data-timeline-fold aria-expanded={!collapsed}
+      aria-label={collapsed ? t('Expand {name}', { name: title }) : t('Collapse {name}', { name: title })}
+      className="pointer-events-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-control text-muted hover:bg-hover hover:text-default"
+      onClick={onToggle}>
+      <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} size="sm" />
+    </button>
+  )
+}
+
+export function TimelineView({ groups, axisTasks, onFold, today, zone, editable, selectedId, onSelect, onOpen, byId, hue, keepUndatedInGroup = false }: {
+  /** Keep project identity for undated rows in the workspace overview. */
+  keepUndatedInGroup?: boolean
   groups: readonly TimelineGroup[]
+  /** Full filtered scope keeps the fitted scale stable when branches close. */
+  axisTasks?: readonly Task[]
+  onFold?: (id: string) => void
   today: string
   zone?: string
-  editable: boolean
+  editable: boolean | ((task: Task) => boolean)
   selectedId: string | null
   onSelect: (id: string) => void
   onOpen: (id: string) => void
@@ -124,26 +142,29 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   /** The project's hue for the bars (surfaces-v2 D1); undefined draws them in the neutral hue. */
   hue?: string
 }) {
-  const { resolved } = useDateTimeFormat()
-  const zoom = useTimelineZoom()
-  const [anchor, setAnchor] = useState(today)
+  const canEdit = (task: Task) => typeof editable === 'function' ? editable(task) : editable
+  const [rangeOpen, setRangeOpen] = useState(false)
+  const [occurrence, setOccurrence] = useState<PlanEntry | null>(null)
   const [dragging, setDragging] = useState(false)
   // Below 768 px a name sits above its bar; on touch a tap on a name opens the task.
   const stacked = !useMediaQuery(DESKTOP_HEADER_QUERY)
   const coarse = useMediaQuery('(pointer: coarse)')
   const { row: rowPx, mid, later: laterPx } = rowMetrics(stacked, coarse)
   // The axis holds the range buttons on its top edge: 44 px on touch, so their targets fit it.
-  const axisPx = coarse ? 44 : ROW_PX
+  const controlPx = coarse ? 44 : ROW_PX
+  const axisPx = stacked ? controlPx + ROW_PX : controlPx
   const names = stacked ? '0px' : NAMES
-  const scroller = useRef<HTMLDivElement>(null)
-  const axisRef = useRef<HTMLDivElement>(null)
-  const ax = useMemo(() => axis(anchor, zoom, resolved.weekStart), [anchor, zoom, resolved.weekStart])
-  const px = ax.pxPerDay
-  const totalDays = dayOffset(ax.from, ax.to) + 1
+  const taskRows = useMemo(() => groups.flatMap((g) => g.rows.map((r) => r.task)), [groups])
+  const records = useMemo(() => [...byId.values()], [byId])
+  const plan = usePlanAxis(axisTasks ?? taskRows, records, today, zone, stacked)
+  const { scroller, px, zoom } = plan
+  const ax = { ...plan.range, columns: plan.columns }
+  const totalDays = plan.days
   const width = totalDays * px
-  const days = useMemo(() => Array.from({ length: totalDays }, (_, i) => addDaysISO(ax.from, i)), [ax.from, totalDays])
+  const axisRef = useRef<HTMLDivElement>(null)
+  const occurrences = useMemo(() => new Map(taskRows.filter((r) => r.recurrence).map((r) => [r.id, planEntries(r, records, today, plan.range, zone)])), [taskRows, records, today, plan.range, zone])
 
-  // Scheduled rows keep the list's grouping; tasks without dates wait under "Unscheduled".
+  // An undated parent or child stays in its branch. Only standalone tasks move to Unscheduled.
   const { sections, unscheduled, lines } = useMemo(() => {
     let rowsAbove = 0, headsAbove = 0
     const all: Line[] = []
@@ -153,9 +174,9 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
       const mine: Line[] = []
       if (g.heading) headsAbove++
       for (const r of g.rows) {
-        const span = spanOf(r.task, today, zone)
-        if (!span) { later.push({ task: r.task, depth: 0, span: null, rowsAbove: -1, headsAbove: -1 }); continue }
-        const line = { task: r.task, depth: r.depth, span, rowsAbove: rowsAbove++, headsAbove }
+        const span = spanOf(r.task, today, zone) ?? (occurrences.get(r.task.id)?.map((e) => spanOf(e.task, today, zone)).find((s) => s !== null) ?? null)
+        if (!span && !keepUndatedInGroup && !r.hasChildren && !r.depth) { later.push({ task: r.task, depth: 0, span: null, rowsAbove: -1, headsAbove: -1 }); continue }
+        const line = { ...r, span, rowsAbove: rowsAbove++, headsAbove }
         mine.push(line)
         all.push(line)
       }
@@ -165,7 +186,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     if (later.length) headsAbove++
     for (const l of later) { l.rowsAbove = rowsAbove++; l.headsAbove = headsAbove; all.push(l) }
     return { sections, unscheduled: later, lines: all }
-  }, [groups, today, zone])
+  }, [groups, today, zone, occurrences, keepUndatedInGroup])
   const lineOf = useMemo(() => new Map(lines.map((l) => [l.task.id, l])), [lines])
   const arrows = useMemo(() => edges(lines.filter((l) => l.span).map((l) => l.task))
     .map((e) => ({ ...e, a: lineOf.get(e.from)!, b: lineOf.get(e.to)! })), [lines, lineOf])
@@ -174,13 +195,6 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   const scheduled = lines.length - unscheduled.length
   /** The middle of a line's bar, from the top of the rows. */
   const barY = (l: Line) => l.headsAbove * ROW_PX + l.rowsAbove * rowPx + mid
-
-  // The day the range is on stays in view: today at first, then where Earlier, Later or their keys moved it (it went back to today each time, so they seemed to do nothing).
-  useLayoutEffect(() => {
-    const el = scroller.current
-    // Below 768 px the range buttons lie over the axis's start: the day sits at the middle, clear of them (header-diet).
-    if (el) el.scrollLeft = Math.max(0, dayOffset(ax.from, anchor) * px - el.clientWidth / (stacked ? 2 : 3))
-  }, [ax.from, px, anchor, stacked])
 
   const x = (iso: string) => dayOffset(ax.from, iso) * px
   /** The axis day under a pointer position. */
@@ -215,21 +229,21 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   const dateKey = (fn: (task: Task, dir: number) => Partial<Task> | null, needsSpan = false) => (e: KeyboardEvent) => {
     if (!selectedLine) return false
     // A read-only project or an undated row: the key is the timeline's but changes nothing.
-    if (!editable || (needsSpan && !selectedLine.span)) return
+    if (!canEdit(selectedLine.task) || selectedLine.task.completed_at || selectedLine.task.recurrence || (needsSpan && !selectedLine.span)) return
     const dir = e.key === 'ArrowLeft' ? -1 : 1
     edit(selectedLine.task.id, (task) => fn(task, dir))
   }
   useShortcutScope('timeline', {
-    'timeline.range-prev': () => setAnchor((a) => addDaysISO(a, -rangeStep)),
-    'timeline.range-next': () => setAnchor((a) => addDaysISO(a, rangeStep)),
-    'timeline.today': () => setAnchor(today),
+    'timeline.range-prev': () => plan.move(-rangeStep),
+    'timeline.range-next': () => plan.move(rangeStep),
+    'timeline.today': () => plan.jump(today),
     'timeline.shift': dateKey((task, dir) => shiftDates(task, dir, zone), true),
     'timeline.deadline': dateKey((task, dir) => { const deadline = deadlineStep(task, dir, zone); return deadline ? { deadline } : null }),
   })
 
   /** Drag a bar (shift), one of its edges (start / deadline), or an unscheduled row (due). */
   const startDrag = (e: React.PointerEvent, task: Task, kind: 'move' | 'start' | 'end' | 'place') => {
-    if (!editable || e.button !== 0) return
+    if (!canEdit(task) || task.completed_at || task.recurrence || zoom === 'fit' || e.button !== 0) return
     e.stopPropagation()
     const grab = dayAt(e.clientX)
     const edge = edgeScrollX(() => scroller.current, () => axisRef.current?.offsetLeft ?? 0)
@@ -251,12 +265,26 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     })
   }
 
-  const barProps = { from: ax.from, totalDays, px, today, hue, editable, dragging, coarse, onDrag: startDrag, onSelect, onOpen }
+  const barProps = { from: ax.from, totalDays, px, today, hue, dragging, coarse, onDrag: startDrag, onSelect, onOpen }
+  const bars = (l: Line, selected: boolean) => {
+    const entries = occurrences.get(l.task.id)
+    if (entries) return entries.map((entry) => {
+      const span = spanOf(entry.task, today, zone)
+      if (!span) return null
+      const done = entry.state === 'completed' || entry.state === 'skipped'
+      return <TimelineBar key={entry.id} task={entry.task} s={done ? { ...span, late: false, lateBy: 0 } : span} selected={false} {...barProps}
+        editable={false} compact state={entry.state} label={`${entry.date} · ${occurrenceState(entry)} · ${entry.task.title}`}
+        onSelect={() => setOccurrence(entry)} onOpen={() => setOccurrence(entry)} />
+    })
+    return l.span && <TimelineBar task={l.task} s={l.task.completed_at ? { ...l.span, late: false, lateBy: 0 } : l.span} selected={selected} {...barProps} editable={canEdit(l.task) && !l.task.completed_at && zoom !== 'fit'} state={l.task.completed_at ? 'completed' : undefined} />
+  }
   const label = (l: Line) => {
     const blocked = isBlocked(l.task, byId)
     const blockers = arrows.filter((a) => a.to === l.task.id).map((a) => a.a.task.title || t('Untitled'))
     const selected = selectedId === l.task.id
     const title = l.task.title || t('Untitled')
+    const fold = l.hasChildren && onFold ? <TimelineFold title={title} collapsed={!!l.collapsed}
+      onToggle={() => { onSelect(l.task.id); onFold(l.task.id) }} /> : null
     const name = {
       type: 'button' as const, tabIndex: -1,
       'aria-label': blockers.length ? t('{title}, waits for {blockers}', { title, blockers: blockers.join(', ') }) : title,
@@ -265,21 +293,23 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     }
     const place = !l.span ? (e: React.PointerEvent) => startDrag(e, l.task, 'place') : undefined
     const row = { role: 'row', 'aria-selected': selected, 'data-timeline-row': l.task.id, 'data-blocked': blocked || undefined }
-    const text = <>{blocked && <Icon name="lock" size="xs" className="me-1 inline" />}{title}</>
+    const text = <>{blocked && <Icon name="lock" size="xs" className="me-1 inline" />}<span className={l.task.completed_at ? 'line-through text-muted' : undefined}>{title}</span></>
     if (stacked) {
       // The whole row is the name's button, under the bar; the name's text stays at the
       // grid's left edge while the days scroll, and covers the today line where they meet.
-      const indent = l.depth * 14
-      const height = l.span ? rowPx : laterPx
+      const indent = Math.min(l.depth, 7) * 16 + (l.depth && !fold ? 24 : 0)
+      const height = !l.span && !keepUndatedInGroup && !l.hasChildren && !l.depth ? laterPx : rowPx
       return (
         <div key={l.task.id} {...row} className={`relative border-b border-default ${selected ? 'bg-selected-row' : ''}`} style={{ height, width }}>
           <div role="rowheader" className="absolute inset-0">
             <button data-drag-id="timeline-unscheduled" {...name} className="absolute inset-0" onPointerDown={place} />
-            <span aria-hidden data-timeline-name className={`pointer-events-none sticky inset-s-0 z-sticky block w-fit truncate px-2 text-body leading-5 ${blocked ? 'text-muted' : 'text-default'} ${selected ? 'bg-selected-row' : 'bg-canvas'}`}
-              style={{ marginLeft: indent, marginTop: l.span ? 4 : (height - 20) / 2, maxWidth: `calc(100cqw - ${indent}px)` }}>{text}</span>
+            <span data-timeline-name className={`pointer-events-none sticky inset-s-0 z-sticky flex w-fit items-center px-2 text-body leading-5 ${blocked ? 'text-muted' : 'text-default'} ${selected ? 'bg-selected-row' : 'bg-canvas'}`}
+              style={{ marginLeft: indent, insetInlineStart: indent, marginTop: l.span ? 2 : (height - 24) / 2, maxWidth: `calc(100cqw - ${indent}px)`, height: 24 }}>
+              {fold}<span aria-hidden className="truncate">{text}</span>
+            </span>
           </div>
           <div role="gridcell" className="pointer-events-none absolute bottom-0 inset-s-0" style={{ width, height: ROW_PX }}>
-            {l.span && <TimelineBar task={l.task} s={l.span} selected={selected} {...barProps} />}
+            {bars(l, selected)}
           </div>
         </div>
       )
@@ -287,11 +317,12 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     return (
       <div key={l.task.id} {...row} className={`flex border-b border-default ${selected ? 'bg-selected-row' : ''}`} style={{ height: rowPx }}>
         <div role="rowheader" className={`sticky inset-s-0 z-raised flex w-[40vw] max-w-64 shrink-0 items-center gap-1 border-e border-default px-2 sm:w-64 ${selected ? 'bg-selected-row' : 'bg-surface'}`}
-          style={{ paddingLeft: 8 + l.depth * 14 }}>
+          style={{ paddingLeft: 8 + Math.min(l.depth, 7) * 16 + (l.depth && !fold ? 28 : 0) }}>
+          {fold}
           <button data-drag-id="timeline-unscheduled" {...name} className={`min-w-0 flex-1 truncate text-start text-body ${blocked ? 'text-muted' : 'text-default'}`} onPointerDown={place}>{text}</button>
         </div>
         <div role="gridcell" className="relative shrink-0" style={{ width, marginTop: (rowPx - ROW_PX) / 2 }}>
-          {l.span && <TimelineBar task={l.task} s={l.span} selected={selected} {...barProps} />}
+          {bars(l, selected)}
         </div>
       </div>
     )
@@ -311,28 +342,28 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
 
   const headerRows = 1
   return (
-    <div data-timeline dir="ltr" className="relative min-w-0">
-      <div ref={scroller} role="grid" aria-label={t('Project timeline')} aria-rowcount={rowCount + headerRows} tabIndex={0} data-scroll-x
+    <div data-timeline data-range-from={ax.from} data-range-to={ax.to} dir="ltr" className="relative min-w-0">
+      <div ref={scroller} role="grid" aria-label={t('Project timeline')} aria-rowcount={rowCount + headerRows} tabIndex={0} data-scroll-x onScroll={plan.extend}
         className="@container relative max-w-full overflow-x-auto rounded-card border border-default outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus">
         <div className="relative" style={{ width: `calc(${names} + ${width}px)` }}>
           {/* Axis */}
           <div role="row" className="sticky top-0 z-sticky flex border-b border-default bg-surface" style={{ height: axisPx }}>
             <div role="columnheader" className={stacked ? 'sr-only' : 'sticky inset-s-0 z-raised w-[40vw] max-w-64 shrink-0 border-e border-default bg-surface sm:w-64'}><span className="sr-only">{t('Task')}</span></div>
-            <div ref={axisRef} className="relative shrink-0" style={{ width }}>
-              <AxisColumns columns={ax.columns} zoom={zoom} px={px} from={ax.from} today={today} />
+            <div ref={axisRef} className="relative shrink-0 overflow-hidden" style={{ width, marginTop: stacked ? controlPx : 0 }}>
+              <AxisColumns columns={ax.columns} zoom={zoom} px={px} from={ax.from} today={today} step={plan.step} />
             </div>
           </div>
           {/* Day columns: the drop targets, under the rows. */}
           <div className="pointer-events-auto absolute bottom-0 flex" style={{ top: axisPx, left: names, width }} aria-hidden>
-            {days.map((d) => (
-              <div key={d} data-drop-target={`tl:${d}`} className={`h-full shrink-0 data-[drop-active]:bg-accent-soft ${d === today ? 'bg-accent-soft/40' : ''}`} style={{ width: px }} />
+            {plan.dropDays.map((d) => (
+              <div key={d} data-drop-target={`tl:${d}`} className={`absolute h-full data-[drop-active]:bg-accent-soft ${d === today ? 'bg-accent-soft/40' : ''}`} style={{ left: dayOffset(ax.from, d) * px, width: px }} />
             ))}
           </div>
           {/* Rows */}
           <div className={`relative ${dragging ? 'pointer-events-none' : ''}`}>
             {sections.map((s) => [s.heading ? heading(s.key, s.heading, s.lines.length) : null, ...s.lines.map(label)])}
             {unscheduled.length > 0 && [heading('unscheduled', t('Unscheduled'), unscheduled.length), ...unscheduled.map(label)]}
-            {lines.length === 0 && <p className="px-3 py-6 text-meta text-faint">{t('No open tasks in this project.')}</p>}
+            {lines.length === 0 && <p className="px-3 py-6 text-meta text-faint">{t('No tasks in this project.')}</p>}
           </div>
           {/* Today line and dependency arrows */}
           {dayOffset(ax.from, today) >= 0 && dayOffset(ax.from, today) < totalDays && (
@@ -345,12 +376,17 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
         </div>
       </div>
       {/* The range moves by its keys ([ ] t) and by these, laid over the grid's top edge where the names' heading was, after the grid so they draw above its sticky axis (header-diet): a phone has no keys. */}
-      <span className={`absolute top-px z-sticky flex items-center bg-surface px-1 inset-s-px rounded-ss-card ${stacked ? 'border-e border-default' : ''}`} style={{ height: axisPx - 1 }}
+      <span className={`absolute top-px z-sticky flex items-center bg-surface px-1 inset-s-px rounded-ss-card ${stacked ? 'border-e border-default' : ''}`} style={{ height: controlPx - 1 }}
         role="group" aria-label={t('Range')} data-timeline-range>
-        <Button variant="ghost" size="sm" icon="chevron-left" aria-label={t('Earlier')} onClick={() => setAnchor((a) => addDaysISO(a, -rangeStep))} />
-        <Button variant="ghost" size="sm" onClick={() => setAnchor(today)}>{t('Today')}</Button>
-        <Button variant="ghost" size="sm" icon="chevron-right" aria-label={t('Later')} onClick={() => setAnchor((a) => addDaysISO(a, rangeStep))} />
+        <Button variant="ghost" size="sm" onClick={plan.fit} aria-pressed={zoom === 'fit'}>{t('Fit')}</Button>
+        <Button variant="ghost" size="sm" icon="chevron-left" aria-label={t('Earlier')} onClick={() => plan.move(-rangeStep)} />
+        <Button variant="ghost" size="sm" onClick={() => plan.jump(today)}>{t('Today')}</Button>
+        <Button variant="ghost" size="sm" icon="chevron-right" aria-label={t('Later')} onClick={() => plan.move(rangeStep)} />
+        <Button variant="ghost" size="sm" icon="plus" aria-label={t('Zoom in')} onClick={() => setTimelineZoom(zoom === 'fit' ? 'week' : 'day')} />
+        <Button variant="ghost" size="sm" icon="calendar-days" aria-label={t('Date range')} onClick={() => setRangeOpen(true)} />
       </span>
+      {rangeOpen && <PlanRangeDialog range={plan.range} onApply={plan.select} onClose={() => setRangeOpen(false)} />}
+      {occurrence && <PlanOccurrence entry={occurrence} editable={canEdit(byId.get(occurrence.seriesId) ?? occurrence.task)} onClose={() => setOccurrence(null)} />}
     </div>
   )
 }
@@ -361,11 +397,11 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
  * its own label on the accent. Each label is one line cut to its column: a "Today" mark over
  * the labels covered two of them, and "Dec 1" wrapped in a 32 px column, its "1" over the first row.
  */
-function AxisColumns({ columns, zoom, px, from, today }: { columns: string[]; zoom: Zoom; px: number; from: string; today: string }) {
-  const span = zoom === 'week' ? 7 : 1
+function AxisColumns({ columns, zoom, px, from, today, step }: { columns: string[]; zoom: Zoom; px: number; from: string; today: string; step: number }) {
+  const span = step
   return columns.map((c) => {
-    const label = zoom === 'week' ? formatDateRange(c, addDaysISO(c, 6), { month: 'short', day: 'numeric' }) : c.endsWith('-01') ? monthName(c, 'short') : Number(c.slice(8))
-    const now = dayOffset(c, today) >= 0 && dayOffset(c, today) < span
+    const now = zoom !== 'fit' && dayOffset(c, today) >= 0 && dayOffset(c, today) < span
+    const label = zoom === 'fit' ? formatDate(c, 'compact') : zoom === 'week' ? formatDateRange(c, addDaysISO(c, 6), { month: 'short', day: 'numeric' }) : c.endsWith('-01') ? monthName(c, 'short') : Number(c.slice(8))
     return (
       <span key={c} role="columnheader" aria-current={now ? 'date' : undefined} className="absolute top-0 h-full overflow-hidden whitespace-nowrap border-s border-default px-0.5 text-hint leading-8 text-muted" style={{ left: dayOffset(from, c) * px, width: span * px }}>
         {now ? <span data-today-mark className="inline-block rounded-chip bg-accent px-1 align-middle font-medium leading-5 text-on-accent">{label}</span> : label}
@@ -420,7 +456,10 @@ export function notePlacement(barLeft: number, barRight: number, width: number, 
 }
 
 /** One task's bar (precision-boards-timeline D6–D8): its block, markers and the label after it. */
-function TimelineBar({ task, s, selected, from, totalDays, px, today, hue, editable, dragging, coarse, onDrag, onSelect, onOpen }: {
+function TimelineBar({ compact = false, state, label, task, s, selected, from, totalDays, px, today, hue, editable, dragging, coarse, onDrag, onSelect, onOpen }: {
+  compact?: boolean
+  state?: PlanEntry['state']
+  label?: string
   task: Task
   s: Span
   selected: boolean
@@ -451,7 +490,7 @@ function TimelineBar({ task, s, selected, from, totalDays, px, today, hue, edita
   // The part before today is dimmed (surfaces-v2 D3): the whole bar when it ended, a second segment when it crosses today.
   const allPast = !s.late && s.to < today
   const pastDays = !s.late && !allPast && s.from < today ? Math.min(to + 1, dayOffset(from, today)) - first : 0
-  const barPx = Math.max(px, (to - first + 1) * px)
+  const barPx = Math.max(3, px, (to - first + 1) * px)
   const titled = barPx >= LABEL_MIN_PX
   const todayIn = dayOffset(from, today) >= 0 && dayOffset(from, today) <= totalDays - 1
   const deadlineIn = !!s.deadlineAt && dayOffset(from, s.deadlineAt) >= 0 && dayOffset(from, s.deadlineAt) <= totalDays - 1
@@ -462,16 +501,16 @@ function TimelineBar({ task, s, selected, from, totalDays, px, today, hue, edita
     : null
   return (
     <>
-    <div data-drag-id="timeline-bar" data-bar={task.id} data-late={s.late || undefined} data-hue={hue}
+    <div role={compact ? "button" : undefined} tabIndex={compact ? 0 : undefined} aria-label={label} onKeyDown={compact ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(task.id) } } : undefined} data-occurrence-state={state} data-drag-id="timeline-bar" data-bar={task.id} data-late={s.late || undefined} data-hue={hue}
       // A finger takes an end from a zone it can hit, by where it pressed (phone-timeline D2); a mouse or a pen takes the 6 px handles.
       onPointerDown={(e) => onDrag(e, task, e.pointerType === 'touch' ? touchGrab(e.clientX - e.currentTarget.getBoundingClientRect().left, barPx, { start: !clippedLeft, end: !clippedRight }) : 'move')}
       onClick={() => (coarse ? onOpen : onSelect)(task.id)} onDoubleClick={() => onOpen(task.id)}
-      className={`ui-block ui-block--row absolute top-1.5 flex h-6 items-center ${s.late ? 'ui-block--late' : ''} ${allPast ? 'ui-block--past' : ''} ${selected ? 'ring-2 ring-accent' : ''} ${editable ? 'cursor-grab touch-manipulation' : ''} ${dragging ? 'pointer-events-none' : 'pointer-events-auto'}`}
-      style={{ left: first * px, width: barPx }}>
+      className={`ui-block ui-block--row absolute top-1.5 flex h-6 items-center ${state === 'completed' ? 'ui-block--past line-through' : state === 'skipped' ? 'ui-block--past border-dashed text-faint' : state === 'future' ? 'border-dashed text-muted' : ''} ${s.late ? 'ui-block--late' : ''} ${allPast ? 'ui-block--past' : ''} ${selected ? 'ring-2 ring-accent' : ''} ${editable ? 'cursor-grab touch-manipulation' : ''} ${dragging ? 'pointer-events-none' : 'pointer-events-auto'}`}
+      style={{ left: first * px, width: barPx, minWidth: 0, minHeight: 0 }}>
       {pastDays > 0 && <span data-bar-past aria-hidden className="ui-block ui-block--row ui-block--past pointer-events-none absolute inset-y-0 rounded-e-none" style={{ insetInlineStart: -3, width: pastDays * px }} />}
       {clippedLeft && <Icon name="chevron-left" size="xs" className="relative text-muted" />}
       {/* Below 768 px the name already stands above the bar (phone-timeline-rows). */}
-      {titled && <span data-bar-title aria-hidden className="user-text pointer-events-none relative min-w-0 flex-1 truncate px-1.5 text-meta font-medium max-md:hidden">{task.title || t('Untitled')}</span>}
+      {titled && !compact && <span data-bar-title aria-hidden className="user-text pointer-events-none relative min-w-0 flex-1 truncate px-1.5 text-meta font-medium max-md:hidden">{task.title || t('Untitled')}</span>}
       {editable && !clippedLeft && <span data-drag-id="timeline-bar-start" data-bar-edge="start" className="absolute inset-y-0 inset-s-0 w-1.5 cursor-ew-resize" onPointerDown={(e) => { if (e.pointerType !== 'touch') onDrag(e, task, 'start') }} />}
       {s.dueAt && s.dueAt !== s.from && s.dueAt !== s.to && dayOffset(from, s.dueAt) >= 0 && (
         <span data-due-marker className="absolute top-1.5 h-3 w-0.5 rounded-full bg-accent" style={{ left: (dayOffset(from, s.dueAt) - first + 0.5) * px }} aria-hidden />
@@ -483,7 +522,7 @@ function TimelineBar({ task, s, selected, from, totalDays, px, today, hue, edita
       {clippedRight && <Icon name="chevron-right" size="xs" className="relative ms-auto text-muted" />}
       {editable && !clippedRight && <span data-drag-id="timeline-bar-end" data-bar-edge="end" className="absolute inset-y-0 inset-e-0 w-1.5 cursor-ew-resize" onPointerDown={(e) => { if (e.pointerType !== 'touch') onDrag(e, task, 'end') }} />}
     </div>
-    {after && !clippedRight && (
+    {after && !compact && state !== 'completed' && !clippedRight && (
       <span data-bar-after className={`pointer-events-none absolute top-1.5 flex h-6 items-center whitespace-nowrap text-meta tabular-nums ${after.tone}`} style={{ left: notePlacement(first * px, first * px + barPx, noteWidth(after.text), todayIn ? (dayOffset(from, today) + 0.5) * px : null, totalDays * px) }}>{after.text}</span>
     )}
     </>

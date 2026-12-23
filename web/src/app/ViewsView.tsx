@@ -180,8 +180,15 @@ export function ViewsView() {
           <Button variant="primary" size="sm" icon="plus" onClick={() => setCreating(true)}>{t('New dashboard')}</Button>
         </> : <IconButton icon="plus" size="sm" label={t('New view')} className="touch-target" onClick={() => navigate({ view: 'filter' })} />}
         overflow={desktop ? undefined : <MenuItem label={t('New dashboard')} icon="table" onSelect={() => setCreating(true)} />} />
-      <ListGroupHeader title={t('Built-in views')} count={builtins.length} />
-      <ul className="mb-5 space-y-0.5">{builtins.map(builtinRow)}</ul>
+      <ListGroupHeader title={t('Built-in views')} count={builtins.length + 1} />
+      <ul className="mb-5 space-y-0.5">{builtins.map(builtinRow)}
+        <li className="rounded-control hover:bg-sunken dark:hover:bg-raised" data-builtin-view="undated" data-undated-view>
+          <button className="flex w-full min-w-0 items-center gap-2 px-2 py-2 text-start text-body" onClick={() => navigate({ view: 'filter', q: 'no date & no start & no deadline' })}>
+            <span className="flex w-5 justify-center text-faint"><Icon name="filter" size="sm" /></span>
+            <span className="truncate font-medium">{t('No dates')}</span>
+          </button>
+        </li>
+      </ul>
       {/* Saved views and dashboards (custom-views "Pinned views in the sidebar"), in their order. */}
       <ListGroupHeader title={t('Saved views')} count={filters.length} />
       <ul className="mb-5 space-y-0.5">{filters.map(row)}</ul>

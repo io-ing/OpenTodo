@@ -125,7 +125,7 @@ export function setSidebarCounts(value: SidebarCounts): Promise<void> {
 }
 
 /** The destinations that are always primary, in the default order (app-shell "Sidebar structure", fewer-destinations D7). */
-export const FIXED_DESTINATIONS = ['inbox', 'today', 'upcoming', 'anytime', 'calendar', 'views'] as const
+export const FIXED_DESTINATIONS = ['inbox', 'today', 'upcoming', 'anytime', 'calendar', 'timeline', 'views'] as const
 export type DestinationId = (typeof FIXED_DESTINATIONS)[number] | Promotable
 
 const splitIds = (s: string | null | undefined) => (s ?? '').split(',').map((x) => x.trim()).filter(Boolean)
@@ -143,10 +143,17 @@ export function orderDestinations<T extends string>(primary: readonly T[], store
   for (const id of splitIds(stored)) {
     if (present.has(id) && !seen.has(id)) { seen.add(id); first.push(id as T) }
   }
-  return [...first, ...primary.filter((id) => !seen.has(id))]
+  const ordered = [...first, ...primary.filter((id) => !seen.has(id))]
+  // Older saved orders predate Timeline: place its new shortcut beside Calendar
+  // without changing the stored preference. Explicit new orders remain authoritative.
+  if (present.has('timeline') && present.has('calendar') && !seen.has('timeline')) {
+    const timeline = ordered.splice(ordered.indexOf('timeline' as T), 1)[0]
+    ordered.splice(ordered.indexOf('calendar' as T) + 1, 0, timeline)
+  }
+  return ordered
 }
 
-/** Every destination that can be primary, in the user's order: the fixed six and the promotable ones. */
+/** Every destination that can be primary, in the user's order: the fixed seven and the promotable ones. */
 export function destinationOrder(row: Partial<UserPrefs> | null | undefined): DestinationId[] {
   return orderDestinations<DestinationId>([...FIXED_DESTINATIONS, ...PROMOTABLE], row?.sidebar_order)
 }

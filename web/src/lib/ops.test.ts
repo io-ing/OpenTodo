@@ -378,13 +378,14 @@ describe('subtasks', () => {
     expect(c.parent_id).toBeNull()
   })
 
-  it('complete cascades', async () => {
+  it('completes only the named parent', async () => {
     const { db, trip, flights, hotel, compare } = await tree()
     await setTaskCompleted(flights, true)
     await setTaskCompleted(trip, true)
-    for (const id of [trip, flights, hotel, compare]) expect((await db.tasks.get(id))?.completed_at).not.toBeNull()
+    for (const id of [trip, flights]) expect((await db.tasks.get(id))?.completed_at).not.toBeNull()
+    for (const id of [hotel, compare]) expect((await db.tasks.get(id))?.completed_at).toBeNull()
     const ops = (await db.outbox.toArray()).filter((o) => o.field === 'completed_at' && o.value !== null)
-    expect(ops).toHaveLength(4) // one per task: flights alone, then trip + hotel + compare
+    expect(ops).toHaveLength(2) // Only the two explicitly completed tasks.
   })
 
   it('reopen does not cascade', async () => {
@@ -392,7 +393,7 @@ describe('subtasks', () => {
     await setTaskCompleted(trip, true)
     await setTaskCompleted(trip, false)
     expect((await db.tasks.get(trip))?.completed_at).toBeNull()
-    for (const id of [flights, hotel, compare]) expect((await db.tasks.get(id))?.completed_at).not.toBeNull()
+    for (const id of [flights, hotel, compare]) expect((await db.tasks.get(id))?.completed_at).toBeNull()
   })
 
   it('offers to complete the parent only when its last open subtask is completed', async () => {

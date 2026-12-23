@@ -71,11 +71,11 @@ describe('plan route and mode', () => {
     expect(SHORTCUTS.find((s) => s.id === 'go.triage')!.keys).toEqual(['g p'])
   })
 
-  it('Range switch keeps the date, and /calendar opens the Plan after it was used last', async () => {
+  it('Range switch keeps the date, and /calendar still opens Month after Plan was used', async () => {
     const r = await plan('2026-11-05')
     await waitFor(() => localStorage.getItem('ot.calendar.mode') === 'plan', 'the remembered mode')
     expect(localStorage.getItem('ot.calendar.mode')).toBe('plan')
-    expect(parseRoute('/calendar')).toEqual({ view: 'plan' })
+    expect(parseRoute('/calendar')).toEqual({ view: 'month' })
     const sw = r.container.querySelector('[role="group"][aria-label="Calendar range"]')!
     expect(sw.querySelector('[aria-pressed="true"]')!.textContent).toBe('Plan')
     await click([...sw.querySelectorAll('button')].find((b) => b.textContent === 'Day')!)

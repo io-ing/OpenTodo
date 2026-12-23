@@ -4,6 +4,7 @@
 // month: the days of the other month are empty cells, so no day appears twice.
 import type { ReactNode } from 'react'
 import { dayLoad, formatLoad } from '../../lib/calendar'
+import { useChinaDay } from '../datetime/useChinaDay'
 import { t } from '../../lib/i18n'
 import { visibleRows } from '../../lib/month'
 import type { Projection } from '../../lib/occurrences'
@@ -66,6 +67,7 @@ export function MonthWeek({ week, own, c }: {
   own?: { month: string; from: string; to: string }
   c: MonthCells
 }) {
+  const chinaDay = useChinaDay()
   const ownDay = (d: string) => !own || d.slice(0, 7) === own.month
   // The week row's span bars (multi-day-tasks D3), above the cells' rows; on a phone the cells count them instead.
   const weekOpen = !!c.expanded && week.includes(c.expanded) && ownDay(c.expanded)
@@ -91,6 +93,7 @@ export function MonthWeek({ week, own, c }: {
         // A phone's cell: the day's spans and tasks as bars in their Colour by hue (phone-month-glance D2); repeating occurrences stay in the day's list.
         const marks: DayMark[] = c.narrow ? [...spanTasks, ...list].map((task) => ({ hue: c.hueOf(task), projected: false, dim: d < c.today || !!task.completed_at, title: task.title })) : []
         const isToday = d === c.today
+        const holiday = chinaDay?.(d)
         return (
           <div key={d} role="gridcell" tabIndex={isFocused ? 0 : -1} data-month-day={d} data-drop-target={`day:${d}`}
             aria-selected={isFocused} aria-current={d === c.today ? 'date' : undefined}
@@ -100,13 +103,15 @@ export function MonthWeek({ week, own, c }: {
             onFocus={(e) => { if (e.target === e.currentTarget) c.focus(d) }}
             className={`relative min-w-0 border-b border-s border-default p-1 outline-none first:border-s-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-focus data-[drop-active]:bg-accent-soft pointer-fine:hover:bg-hover ${c.narrow ? 'min-h-14' : 'min-h-28'} ${c.outside(d) ? 'bg-sunken text-faint' : ''}`}>
             {/* Named by its content (WCAG 2.5.3 Label in Name): the date and counts first, then the tasks' own names. */}
-            <span className="sr-only">{[d, n ? t('{n, plural, one {# task} other {# tasks}}', { n }) : '', eventCount ? t('{n, plural, one {# event} other {# events}}', { n: eventCount }) : '', capacityState(load)].filter(Boolean).join(', ')}</span>
+            <span className="sr-only">{[d, holiday?.label, n ? t('{n, plural, one {# task} other {# tasks}}', { n }) : '', eventCount ? t('{n, plural, one {# event} other {# events}}', { n: eventCount }) : '', capacityState(load)].filter(Boolean).join(', ')}</span>
             {/* The load wraps under the date when the cell is too narrow for both and is cut
                 short within the cell, never past it: in the last column it made the grid
                 scroll sideways (a Sunday "today" at 768 px). */}
             <div aria-hidden className="mb-0.5 flex min-w-0 flex-wrap items-center justify-between gap-x-1">
               {/* The chosen day is a filled circle, ink or, on today, accent; today otherwise is accent text (phone-month-glance D3). */}
               <span data-month-number={isFocused ? 'chosen' : undefined} className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-meta tabular-nums ${isFocused ? (isToday ? 'bg-accent font-semibold text-on-accent' : 'ui-chosen-day') : isToday ? 'font-semibold text-accent' : ''}`}>{Number(d.slice(8))}</span>
+              {holiday?.badge && <span data-cn-day={holiday.badge} className={`text-[11px] font-medium ${holiday.color}`}>{holiday.badge}</span>}
+              {holiday && <span data-lunar title={holiday.label} className={`truncate ${c.narrow ? 'order-last w-full text-center text-[11px] leading-4' : 'min-w-0 flex-1 text-meta'} ${holiday.tone}`}>{holiday.text}</span>}
               {/* A day with events on a phone: a small hatched mark beside its number, the events listed under the grid. */}
               {c.narrow && eventCount > 0 && <span data-month-event-mark className="ui-event-mark" />}
               {!c.narrow && load.planned > 0 && <CapacityLine load={load} dayLength={c.dayLength} sayOver={false} title={formatLoad(load, c.dayLength)} className="min-w-0 max-w-full truncate" />}

@@ -132,6 +132,7 @@ The automated gate runs on every pull request; "not toured" screens are only rea
 | `quarter` | rare | pass | not in the manual audit |
 | `plan` | core | pass | 2 of 6 passes done, 4 pending |
 | `timeline` | core | pass | 2 of 6 passes done, 4 pending |
+| `all-projects-timeline` | core | pass | 2 of 6 passes done, 4 pending |
 | `columns` | core | pass | 2 of 6 passes done, 4 pending |
 | `assigned` | core | pass | 2 of 6 passes done, 4 pending |
 | `someday` | core | pass | 2 of 6 passes done, 4 pending |

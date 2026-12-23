@@ -9,6 +9,7 @@ import { useSubtasks, useTask } from '../lib/localData'
 import type { Task, User } from '../lib/types'
 import { PageBody, Skeleton } from '../ui'
 import { closePanel } from './panel'
+import { openRowDetails } from './panel'
 import { useTaskDetailData } from './PanelHost'
 import { navigate, parseRoute } from './router'
 import { selectTask } from './signals'
@@ -59,7 +60,7 @@ export function TaskPage({ id, user, asTask = false, View = TaskPageView }: {
   if (habitsOn && !asTask && (openedAs?.id === id ? openedAs.habit : !!task.habit) && task.habit && !task.series_id) return <Suspense fallback={null}><HabitPage key={id} id={id} /></Suspense>
   return (
     <View key={id} taskId={id} userId={user?.id} readOnly={data.readOnly(task)} projects={data.projects} labelMap={data.labelMap}
-      onOpen={(next) => openTaskPage(next)}
+      onOpen={openRowDetails}
       nav={siblingNav(id, trailPosition(id), siblings, {
         position: trailPosition(id),
         hasPrev: !!trailNeighbour(id, -1),

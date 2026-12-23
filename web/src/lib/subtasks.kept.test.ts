@@ -32,15 +32,15 @@ describe('the kept rule', () => {
     expect(withoutKept(tasks).map((x) => x.id)).toEqual(tasks.filter((x) => !kept.has(x.id)).map((x) => x.id))
   })
 
-  it('reads the preference: only "keep" keeps', () => {
+  it('reads the preference: legacy values cannot enable cascading', () => {
     expect(keepsOpenSubtasks({ complete_subtasks: 'keep' })).toBe(true)
-    for (const v of ['', 'complete', 'Keep', undefined]) expect(keepsOpenSubtasks({ complete_subtasks: v })).toBe(false)
-    expect(keepsOpenSubtasks(null)).toBe(false)
+    for (const v of ['', 'complete', 'Keep', undefined]) expect(keepsOpenSubtasks({ complete_subtasks: v })).toBe(true)
+    expect(keepsOpenSubtasks(null)).toBe(true)
   })
 
-  it('plans the cascade by default and only the parent with keep', () => {
+  it('plans only the parent regardless of the legacy preference', () => {
     const all = [row('p'), row('c', { parent_id: 'p' }), row('g', { parent_id: 'c' }), row('d', { parent_id: 'p', completed_at: 5 })]
-    expect(planCompletePlain('p', all, 9).map((x) => x.entityId).sort()).toEqual(['c', 'g', 'p'])
+    expect(planCompletePlain('p', all, 9).map((x) => x.entityId).sort()).toEqual(['p'])
     expect(planCompletePlain('p', all, 9, true)).toEqual([{ entity: 'task', entityId: 'p', patch: { completed_at: 9 } }])
   })
 })
@@ -51,12 +51,12 @@ async function listed(): Promise<string[]> {
 }
 
 describe('completing a parent', () => {
-  it('completes open subtasks by default, and undo reopens them', async () => {
+  it('keeps child states unchanged on completion and undo', async () => {
     const { completeUndoable } = await import('./undoActions')
     const trip = await createTask({ title: 'Plan trip' })
     const hotel = await createSubtask(trip, 'Book hotel')
     const r = await completeUndoable(trip, true)
-    expect((await db.tasks.get(hotel))!.completed_at).toBeGreaterThan(0)
+    expect((await db.tasks.get(hotel))!.completed_at).toBeNull()
     await undoBatch(r.entry!.id)
     expect((await db.tasks.get(trip))!.completed_at).toBeNull()
     expect((await db.tasks.get(hotel))!.completed_at).toBeNull()
@@ -87,11 +87,11 @@ describe('completing a parent', () => {
     expect(await db.tasks.get(hotel)).toEqual(before)
     expect(await listed()).toEqual([bags, hotel, prices, trip].sort())
 
-    // Back to the default: the cascade again.
+    // Legacy defaults cannot enable cascading.
     await setKeepOpenSubtasks(false)
     expect((await db.userPrefs.get('me'))!.complete_subtasks).toBe('')
     await setTaskCompleted(trip, true)
-    expect((await db.tasks.get(prices))!.completed_at).toBeGreaterThan(0)
+    expect((await db.tasks.get(prices))!.completed_at).toBeNull()
   })
 
   it('bulk completion follows the preference', async () => {
@@ -139,7 +139,7 @@ describe('completing a parent', () => {
     const decisions = new Map([['p', { kind: 'done' as const }]])
     const carry = [{ task: all[0], editable: true }]
     const ids = (keep: boolean) => planCarryOver(decisions, carry, '2026-10-12', all, 9, undefined, keep).map((c) => c.entityId).sort()
-    expect(ids(false)).toEqual(['c', 'p'])
+    expect(ids(false)).toEqual(['p'])
     expect(ids(true)).toEqual(['p'])
   })
 

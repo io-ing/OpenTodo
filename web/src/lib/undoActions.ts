@@ -125,18 +125,19 @@ async function reachesPast(task: Task, patch: Record<string, unknown>): Promise<
  * splits the series and has no Undo) and an Also past ones edit that writes past records (which
  * records its own step) go through updateTask as before.
  */
-async function seriesEditUndoable(id: string, patch: Partial<Task>, label: string): Promise<UndoableResult> {
+export async function seriesEditUndoable(id: string, patch: Partial<Task>, label: string, companions: Change[] = []): Promise<UndoableResult> {
   const none = { entry: null, label: '' }
   const task = await db.tasks.get(id)
   const planned = task && !editRedirected(id) ? await planTaskEdit(id, patch) : null
   if (!task || !planned || await reachesPast(task, planned[0].patch)) {
+    if (companions.length) throw new Error(t('The dates changed. Review the range again.'))
     await updateTask(id, patch)
     return none
   }
   const changed = changedFields(task, patch)
-  if (!Object.keys(changed).length) return none
+  if (!Object.keys(changed).length) return companions.length ? apply(companions, label) : none
   const changes = await planTaskEdit(id, changed)
-  return changes ? apply(changes, label) : none
+  return changes ? apply([...changes, ...companions], label) : none
 }
 
 /**

@@ -36,7 +36,7 @@ afterEach(() => {
 
 
 describe('addresses', () => {
-  it('/activity opens Updates at /updates; /calendar opens the Day or Week last used', () => {
+  it('/activity opens Updates at /updates; /calendar always opens Month', () => {
     expect(parseRoute('/activity')).toEqual({ view: 'feed' })
     expect(parseRoute('/updates')).toEqual({ view: 'feed' })
     expect(routePath({ view: 'feed' })).toBe('/updates')
@@ -44,11 +44,11 @@ describe('addresses', () => {
     expect(canonicalPath('/updates')).toBeNull()
     expect(canonicalPath('/today')).toBeNull()
 
-    expect(parseRoute('/calendar')).toEqual({ view: 'day' })
-    expect(canonicalPath('/calendar')).toBe('/day')
+    expect(parseRoute('/calendar')).toEqual({ view: 'month' })
+    expect(canonicalPath('/calendar')).toBe('/month')
     rememberCalendarMode('week')
-    expect(parseRoute('/calendar')).toEqual({ view: 'week' })
-    expect(canonicalPath('/calendar')).toBe('/week')
+    expect(parseRoute('/calendar')).toEqual({ view: 'month' })
+    expect(canonicalPath('/calendar')).toBe('/month')
 
     // Earlier settings ids keep working too.
     expect(canonicalPath('/settings/preferences')).toBe('/settings/general')

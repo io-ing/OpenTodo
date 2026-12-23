@@ -97,7 +97,7 @@ describe('empty views', () => {
     await r.unmount()
   })
 
-  it('Project with completed tasks only: "Show 4 completed" turns the Completed group on', async () => {
+  it('Project with completed tasks only: "Show 4 completed" reveals completed tasks in place', async () => {
     const pid = await createProject({ name: 'Groceries' })
     for (const title of ['Milk', 'Eggs', 'Bread', 'Apples']) await setTaskCompleted(await createTask({ title, project_id: pid }), true)
     const r = await render(<TaskListView route={{ view: 'project', id: pid }} />)
@@ -106,7 +106,8 @@ describe('empty views', () => {
     expectContract(empty, 'This project has no open tasks.', null)
     expect(empty.querySelector('[data-empty-secondary]')!.textContent).toBe('Show 4 completed')
     await click(empty.querySelector('[data-empty-secondary]')!)
-    await waitFor(() => !!r.container.querySelector('[data-completed-group]'))
+    await waitFor(() => r.container.querySelectorAll('[data-task-id]').length === 4)
+    expect(r.container.querySelector('[data-completed-group]')).toBeNull()
     expect(await loadShowCompleted(pid)).toBe(true)
     await r.unmount()
   })

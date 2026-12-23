@@ -62,6 +62,12 @@ describe('sidebar counts (sidebar-polish 2.1)', () => {
 })
 
 describe('orderDestinations (sidebar-polish 3.1)', () => {
+  it('inserts the new Timeline after Calendar in old orders, preserving an explicit new order', () => {
+    const destinations = ['inbox', 'calendar', 'timeline', 'views'] as const
+    expect(orderDestinations(destinations, 'views,calendar,inbox')).toEqual(['views', 'calendar', 'timeline', 'inbox'])
+    expect(orderDestinations(destinations, 'timeline,views,calendar,inbox')).toEqual(['timeline', 'views', 'calendar', 'inbox'])
+    expect(orderDestinations(['timeline', 'views'], 'views')).toEqual(['views', 'timeline'])
+  })
   const primary = ['inbox', 'today', 'upcoming', 'calendar', 'someday'] as const
   it('no stored order: the default order', () => {
     expect(orderDestinations(primary, '')).toEqual([...primary])

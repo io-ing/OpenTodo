@@ -6,6 +6,7 @@
 // mode the screens simply change. The system's Back arrives as a history event that
 // has already happened, so it returns without the slide.
 import { noMotion, prefersReducedMotion } from '../app/motion'
+import { openTaskPanel, taskDialogsActive } from '../app/panel'
 import { openTaskPage, taskTrail } from '../app/taskTrail'
 
 export type ScreenDirection = 'push' | 'pop'
@@ -78,6 +79,7 @@ function nameRow(el: HTMLElement | null): () => void {
 
 /** Open a task from a phone list: its page pushes in, the tapped row's title growing into the page's. */
 export function openTaskFromList(id: string): void {
+  if (taskDialogsActive()) { openTaskPanel(id); return }
   if (!animatesScreens()) { void openTaskPage(id); return }
   const clear = nameRow(rowTitle(id))
   // The row leaves the old capture with the name; the page's title takes it in the new one.

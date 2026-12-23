@@ -1,0 +1,1 @@
+Calendar opens in Month and offers an all-projects timeline. Projects expose one-click List, Board, Timeline and Calendar navigation. Completing a parent leaves every subtask’s completion state unchanged.

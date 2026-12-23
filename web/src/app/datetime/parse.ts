@@ -12,6 +12,8 @@ import { vocabulariesFor } from '../../lib/nlp/vocab'
 export interface DateParseOptions {
   /** Reference local date, YYYY-MM-DD. */
   today: string
+  /** Year anchor for edits to a Chinese month/day label. */
+  selected?: string | null
   prefs: Pick<ResolvedDateTime, 'order' | 'weekStart'>
   /** Quick-add languages for relative words; English is always included. */
   languages?: readonly string[]
@@ -21,6 +23,14 @@ export interface DateParseOptions {
 export function parseDateInput(text: string, opts: DateParseOptions): string | null {
   const s = text.trim()
   if (!s) return null
+  // A weekday copied from the label may be stale after the user edits the day.
+  const chinese = /^(?:([1-9]\d{3})年)?(\d{1,2})月(\d{1,2})[日号](?:\s*(?:周|週|星期)[一二三四五六日天])?$/.exec(s)
+  if (chinese) {
+    const year = chinese[1] || opts.selected?.slice(0, 4)
+    const month = Number(chinese[2]), day = Number(chinese[3])
+    if (!year) return nextOccurrence(opts.today, month, day)
+    return isValidDate(Number(year), month, day) ? toISO(Number(year), month, day) : null
+  }
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s)
   if (iso) {
     const [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])]

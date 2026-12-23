@@ -72,14 +72,29 @@ async function list(route: ListRoute, panel = true) {
 }
 
 describe('the preference', () => {
-  it('reads empty and unknown values as the page', () => {
-    expect(readTaskOpen(null)).toBe('page')
-    expect(readTaskOpen({ task_open: '' })).toBe('page')
+  it('defaults to a dialog and leaves unknown choices on the page', () => {
+    expect(readTaskOpen(null)).toBe('dialog')
+    expect(readTaskOpen({ task_open: '' })).toBe('dialog')
     expect(readTaskOpen({ task_open: 'sideways' })).toBe('page')
     expect(readTaskOpen({ task_open: 'panel' })).toBe('panel')
   })
 
-  it('keeps the page by default: Enter opens the task page and nothing docks', async () => {
+  it('opens a dialog over the list, then closes it without navigation', async () => {
+    const { a, r } = await list({ view: 'today' }, false)
+    const url = location.href
+    await key(document.body, 'j')
+    await enter()
+    await waitFor(() => !!document.querySelector('[data-task-dialog]'))
+    expect(docked()).toBe(a)
+    expect(location.href).toBe(url)
+    await click(document.querySelector('[data-task-dialog] [data-overlay-close]')!)
+    await waitFor(() => !document.querySelector('[data-task-dialog]'))
+    expect(location.href).toBe(url)
+    await r.unmount()
+  })
+
+  it('explicit page mode opens a task page and nothing docks', async () => {
+    await setTaskOpen('page')
     const { r } = await list({ view: 'today' }, false)
     expect(emptyPane()).toBeNull()
     await key(document.body, 'j')

@@ -32,11 +32,16 @@ The detail panel SHALL offer an estimate control that accepts shorthand (`15m`, 
 - **THEN** the estimate control opens focused for that task, and typing `20` then Enter sets 20 minutes
 
 ### Requirement: Day and Week calendar views
-The client SHALL provide Day and Week views as one Calendar destination, reachable by `g d` and `g w` and from the sidebar (the last mode remembered per device), using the page header (the range as title, with Today, previous, next and a Day/Week control as actions) and showing a 15-minute grid from a configurable start to end hour (default 06:00 to 22:00, scrollable beyond). The grid SHALL be the content column's own scroller. The views SHALL render from the local store and work offline.
+The client SHALL provide Day and Week views as one Calendar destination, reachable by `g d` and `g w` and from the sidebar (Month on entry; explicit Day and Week links retain their mode), using the page header (the range as title, with Today, previous, next and a Day/Week control as actions) and showing a 15-minute grid from a configurable start to end hour (default 06:00 to 22:00, scrollable beyond). The grid SHALL be the content column's own scroller. The views SHALL render from the local store and work offline.
 
 #### Scenario: Open the week offline
 - **WHEN** the device is offline and the user presses `g w`
 - **THEN** the current week renders with every timed task as a block and date-only tasks in each day's lane
+
+
+#### Scenario: Return to Calendar
+- **WHEN** the user opens Calendar after using Day
+- **THEN** Month opens, including offline, while an explicit Day address still opens Day
 
 ### Requirement: Tasks as calendar blocks
 A visible task (open by default, also completed when Show completed tasks is on) with a due date and time SHALL appear as a block at that time, sized by its estimate, or by a 30-minute default rendered distinctly when unestimated. Tasks due that day without a time SHALL appear in an "unscheduled" lane above the grid. A task block SHALL be drawn as a soft fill of its project's palette hue (the Inbox hue for a task without a project) with a 3 px edge of the solid hue on its leading side and the strong text tone for its title, never as a white box with a coloured border; its edge SHALL meet 3:1 against the grid. A block on a day before today, and a block whose task is a completed occurrence shown by a view, SHALL be dimmed to the faint tone with its fill lightened, so the past reads as past at a glance. Today's grid SHALL carry one now line across its column at the current time, updated while the view is open, and no other day SHALL carry one. The selected block SHALL keep the accent ring as the one selection style. Blocks and lanes SHALL render from local data while offline and SHALL reflect converged task rows after sync.

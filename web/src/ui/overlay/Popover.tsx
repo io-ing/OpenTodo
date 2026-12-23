@@ -18,6 +18,8 @@ export interface PopoverProps {
   /** Accessible name; also the title of the bottom sheet on phones. */
   label: string
   side?: 'bottom' | 'top'
+  /** For tall editors with a bounded height. Keep the trigger's horizontal alignment. */
+  centerY?: boolean
   align?: 'start' | 'end'
   /** ARIA role of the panel; omit when the content carries its own (a listbox). */
   role?: 'dialog' | 'menu'
@@ -57,7 +59,7 @@ export function Popover(p: PopoverProps) {
   return <PopoverPanel {...p} />
 }
 
-function PopoverPanel({ onClose, anchor, label, side = 'bottom', align = 'end', role = 'dialog', modal = true, width = 'sm:w-56', className = '', anchored = false, onBack, children }: PopoverProps) {
+function PopoverPanel({ onClose, anchor, label, side = 'bottom', centerY, align = 'end', role = 'dialog', modal = true, width = 'sm:w-56', className = '', anchored = false, onBack, children }: PopoverProps) {
   const wide = useWide()
   const docked = wide || anchored
   const panel = useRef<HTMLDivElement>(null)
@@ -68,7 +70,7 @@ function PopoverPanel({ onClose, anchor, label, side = 'bottom', align = 'end', 
   useSheetDrag(panel, () => { playExit(panel.current, { className: 'dialog-sheet z-overlay' }); onClose() }, !docked)
   // Start and end are the trigger's line edges.
   const pos = useAnchored(docked, anchor, panel, {
-    placement: `${side}-${align}`, gap: 4, fit: true, follow: true, logical: true,
+    placement: `${side}-${align}`, gap: 4, fit: !centerY, follow: true, logical: true,
     padding: () => { const s = safeInsets(); return { top: MARGIN + s.top, right: MARGIN + s.right, bottom: MARGIN + s.bottom, left: MARGIN + s.left } },
   })
 
@@ -122,7 +124,7 @@ function PopoverPanel({ onClose, anchor, label, side = 'bottom', align = 'end', 
   return createPortal(
     <div ref={panel} role={ariaRole} aria-label={label} tabIndex={-1} data-overlay="popover" data-overlay-root {...isolate} onKeyDown={onKeyDown}
       className={`surface-overlay fixed z-overlay overflow-y-auto overscroll-contain text-body outline-none ${pos ? 'overlay-fade-in' : ''} ${width} ${className}`}
-      style={{ /* physical: useAnchored returns viewport coordinates and caps the size itself */ top: pos?.top ?? 0, left: pos?.left ?? 0, opacity: pos ? 1 : 0 }}>
+      style={{ /* physical: useAnchored returns viewport coordinates and caps the size itself */ top: centerY ? 0 : pos?.top ?? 0, bottom: centerY ? 0 : undefined, marginBlock: centerY ? 'auto' : undefined, left: pos?.left ?? 0, opacity: pos ? 1 : 0 }}>
       {children}
     </div>,
     document.body,

@@ -111,7 +111,7 @@ Upcoming SHALL list an open task that has a future deadline and no due date unde
 - **THEN** Upcoming lists it under Tomorrow only, with the `3d` countdown on its row
 
 ### Requirement: Deadline segment quick choices
-The Deadline segment of the When popover SHALL offer the quick choices End of week, End of month and In 2 weeks, each with the date it means, followed by the same worded date field and visible month calendar as the Do on segment. End of week SHALL be the last day of the user's week; End of month the last day of the current month.
+The Deadline segment of the When popover SHALL show the date field first, followed by the quick choices End of week, End of month and In 2 weeks, each with the date it means, then the visible month calendar. End of week SHALL be the last day of the user's week; End of month the last day of the current month.
 
 #### Scenario: End of month
 - **WHEN** today is 2026-10-21 and the user chooses End of month in the Deadline segment

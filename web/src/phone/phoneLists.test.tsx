@@ -123,6 +123,13 @@ describe('rows of the phone list', () => {
     await waitFor(() => !document.querySelector(`[data-phone-row="${s.child}"]`), 'the subtask hidden')
     await click(row(s.parent).querySelector('[data-phone-fold-row]')!)
     await waitFor(() => !!document.querySelector(`[data-phone-row="${s.child}"]`), 'the subtask shown again')
+    await click(document.querySelector('[data-project-layouts] [aria-label="Expand to level"]')!)
+    await click(document.querySelector('[data-menu-label="Level 1"]')!)
+    await waitFor(() => !!row(s.parent) && !row(s.child), 'only the parent')
+    await click(document.querySelector('[data-project-layouts] [aria-label="Expand all"]')!)
+    await waitFor(() => !!row(s.child), 'expand the project')
+    await click(document.querySelector('[data-project-layouts] [aria-label="Collapse all"]')!)
+    await waitFor(() => !row(s.parent), 'only section headings')
     await r.unmount()
   })
 
@@ -269,6 +276,19 @@ describe('the row\'s menu in the phone list', () => {
     await waitFor(() => !!sheet(), 'the date sheet')
   }
 
+  it('opens the project window from Schedule and switches to execution independently', async () => {
+    const s = await seed()
+    navigate({ view: 'project', id: s.work })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!row(s.parent))
+    await scheduleFromMenu(s.parent)
+    await waitFor(() => !!sheet()?.querySelector('[data-range-calendar]'))
+    await click(sheet()!.querySelector('[data-schedule-field="due"]')!)
+    await waitFor(() => !!sheet()?.querySelector('[data-when-segment="due"]'))
+    expect((await db.tasks.get(s.parent))?.due).toBeNull()
+    await r.unmount()
+  })
+
   it('Schedule… opens the date sheet the swipe opens; a day is one tap and one Rescheduled step', async () => {
     const s = await seed()
     navigate({ view: 'today' })
@@ -408,7 +428,7 @@ describe('a project the person can only read', () => {
     expect((await db.tasks.get(s.late))?.completed_at ?? null).toBeNull()
     // The row still opens its task.
     await click(li.querySelector('[data-phone-open]')!)
-    await waitFor(() => !!document.querySelector('[data-phone-screen="task"]'), 'the task page')
+    await waitFor(() => !!document.querySelector('[data-task-dialog]'), 'the task dialog')
     await r.unmount()
   })
 })

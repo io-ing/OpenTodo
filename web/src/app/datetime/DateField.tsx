@@ -5,11 +5,13 @@
 // move by day and week, Page Up/Down by month, Home/End to the week's edges, Enter
 // picks and Escape closes. With `inlineCalendar` (the "Date for N tasks" dialog,
 // OpenSpec change date-dialog-calendar) the month shows under the field at once.
-import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
+import { useChinaDay } from './useChinaDay'
+import { lazy } from '../../lib/lazy'
+import { Suspense, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { addDaysISO, formatDate, logicalToday, weekStartOf, type ResolvedDateTime, formatDateParts, monthName } from '../../lib/dates'
 import { addMonths } from '../../lib/nlp/dates'
 import { loadQuickAddSettings, resolveLanguages } from '../../lib/nlp/settings'
-import { IconButton, Popover, pickerField } from '../../ui'
+import { Icon, IconButton, Popover, pickerField } from '../../ui'
 import { Field, Input } from '../../ui'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { parseDateInput } from './parse'
@@ -128,11 +130,12 @@ export function DateField({ value, onChange, label, hideLabel, disabled, classNa
   )
 }
 
+const MonthJump = lazy(() => import('./MonthJump'))
 const firstOfMonth = (iso: string) => `${iso.slice(0, 7)}-01`
 const fullDate = (iso: string) => formatDateParts(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
 /** The month grid: six weeks starting on the preferred first day, one focusable day at a time. */
-export function CalendarGrid({ value, prefs, onPick, today = logicalToday(), compact = false, marked }: {
+export function CalendarGrid({ value, prefs, onPick, today = logicalToday(), compact = false, marked, rangeEnd }: {
   value: string | null
   prefs: ResolvedDateTime
   onPick: (iso: string) => void
@@ -140,11 +143,14 @@ export function CalendarGrid({ value, prefs, onPick, today = logicalToday(), com
   /** Inline in the When popover: smaller days and no hint line. */
   compact?: boolean
   /** One day to mark with a dot and name in its label, such as the deadline (inbox-means-unplaced D8). */
+  rangeEnd?: string
   marked?: { date: string; label: string }
 }) {
   const [cursor, setCursor] = useState(value ?? today)
+  const [browse, setBrowse] = useState(false)
   const grid = useRef<HTMLTableElement>(null)
   const headingId = useId()
+  const chinaDay = useChinaDay()
   const month = firstOfMonth(cursor)
   const days = useMemo(() => {
     const start = weekStartOf(month, prefs)
@@ -165,6 +171,37 @@ export function CalendarGrid({ value, prefs, onPick, today = logicalToday(), com
     move(target)
   }
 
+  // React's delegated wheel listener is passive. Keep this listener local to the
+  // month, leaving scrolling over the rest of the popover and pinch zoom alone.
+  useEffect(() => {
+    const table = grid.current
+    const area = table?.parentElement
+    if (!table || !area) return
+    let last = -Infinity, direction = 0, pixels = 0, turned = false
+    function wheel(e: WheelEvent) {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+      e.preventDefault()
+      const sign = Math.sign(e.deltaY)
+      const discrete = e.deltaMode !== 0 || Math.abs(e.deltaY) >= 100 && Number.isInteger(e.deltaY) && e.deltaY % 100 === 0
+      if (discrete || sign !== direction || e.timeStamp - last > 150) {
+        pixels = 0
+        turned = false
+      }
+      last = e.timeStamp
+      direction = sign
+      pixels += Math.abs(e.deltaY)
+      if (turned || (!discrete && pixels < 32)) return
+      turned = true
+      moved.current = !!table?.contains(document.activeElement)
+      setCursor(prev => {
+        const next = addMonths(prev, sign)
+        return next.length === 10 ? next : prev
+      })
+    }
+    area.addEventListener('wheel', wheel, { passive: false })
+    return () => area.removeEventListener('wheel', wheel)
+  }, [browse])
+
   const onKey = (e: KeyboardEvent) => {
     const step: Record<string, () => void> = {
       ArrowLeft: () => move(addDaysISO(cursor, -1)),
@@ -184,11 +221,13 @@ export function CalendarGrid({ value, prefs, onPick, today = logicalToday(), com
     fn()
   }
 
+  if (browse) return <Suspense fallback={<div className="min-h-48" />}><MonthJump month={month}
+    close={() => setBrowse(false)} go={day => { setBrowse(false); move(day) }} /></Suspense>
   return (
     <div>
       <div className="mb-2 flex items-center gap-1">
         <IconButton icon="chevron-left" label={t('Previous month')} size="sm" onClick={() => shiftMonth(-1)} />
-        <h3 id={headingId} className="flex-1 text-center text-body font-semibold text-default" aria-live="polite">{monthName(month, 'long', true)}</h3>
+        <h3 id={headingId} className="flex-1 text-center text-body font-semibold text-default" aria-live="polite"><button type="button" data-jump-month className="touch-target inline-flex items-center gap-1 rounded-control px-2 hover:bg-hover" onClick={() => setBrowse(true)}>{monthName(month, 'long', true)}<Icon name="chevron-down" size="xs" /></button></h3>
         <IconButton icon="chevron-right" label={t('Next month')} size="sm" onClick={() => shiftMonth(1)} />
       </div>
       {/* On touch no gap around the 44 px days, so seven fit a phone with a large text size (precision-polish-2). */}
@@ -207,22 +246,25 @@ export function CalendarGrid({ value, prefs, onPick, today = logicalToday(), com
             <tr key={week[0]}>
               {week.map((d) => {
                 const outside = d.slice(0, 7) !== month.slice(0, 7)
-                const selected = d === value
+                const selected = d === value || d === rangeEnd
                 const isToday = d === today
                 const isMarked = marked?.date === d
+                const holiday = chinaDay?.(d)
                 return (
                   <td key={d} role="gridcell" aria-selected={selected} className="p-0.5 pointer-coarse:p-0">
                     <button type="button" data-date={d} tabIndex={d === cursor ? 0 : -1} data-autofocus={d === cursor ? '' : undefined}
-                      aria-label={isMarked ? `${fullDate(d)}, ${marked.label}` : fullDate(d)} aria-current={isToday ? 'date' : undefined}
+                      title={holiday?.label} aria-label={[fullDate(d), isMarked && marked.label, holiday?.label].filter(Boolean).join(', ')} aria-current={isToday ? 'date' : undefined}
                       data-marked={isMarked || undefined}
                       onClick={() => onPick(d)}
                       className={[
-                        `touch-target relative flex ${compact ? 'h-7 text-meta' : 'h-9'} w-full items-center justify-center rounded-control tabular-nums transition duration-(--duration-ui)`,
+                        `touch-target relative flex ${chinaDay ? 'h-10 flex-col text-meta leading-4' : compact ? 'h-7 text-meta' : 'h-9'} w-full items-center justify-center rounded-control tabular-nums transition duration-(--duration-ui)`,
                         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus',
-                        selected ? 'bg-accent font-semibold text-on-accent' : outside ? 'text-faint hover:bg-sunken' : 'text-default hover:bg-sunken',
+                        selected ? 'bg-accent font-semibold text-on-accent' : rangeEnd && value && d > value && d < rangeEnd ? 'bg-accent-soft text-accent' : outside ? 'text-faint hover:bg-sunken' : 'text-default hover:bg-sunken',
                         isToday && !selected ? 'font-semibold text-accent ring-1 ring-inset ring-accent' : '',
                       ].join(' ')}>
                       {Number(d.slice(8))}
+                      {holiday && <span data-lunar aria-hidden className={`max-w-full truncate text-[11px] leading-4 ${selected ? 'text-on-accent' : holiday.tone}`}>{holiday.text}</span>}
+                      {holiday?.badge && <span aria-hidden data-cn-day={holiday.badge} className={`absolute end-0.5 top-0 text-[10px] leading-4 ${selected ? 'text-on-accent' : holiday.color}`}>{holiday.badge}</span>}
                       {isMarked && <span aria-hidden="true" className={`absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full ${selected ? 'bg-on-accent' : 'bg-warning'}`} />}
                     </button>
                   </td>

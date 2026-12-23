@@ -47,16 +47,16 @@ function refuse(label: string): void {
   showActionToast(label)
 }
 
-export async function setDueWithUndo(id: string, due: Task['due']): Promise<void> {
+export async function setDueWithUndo(id: string, due: Task['due'], onRefused?: () => void): Promise<void> {
   const r = await withListTransition(1, () => dueUndoable(id, due))
-  if (r.refused) refuse(r.label)
+  if (r.refused) { refuse(r.label); onRefused?.() }
   else if (r.entry) showUndoToast(r.label, r.entry.id)
 }
 
 /** A choice of the Do on time of day row, or a typed date with a time (when-picker D2): one batch with Undo. */
-export async function doOnWithUndo(id: string, choice: DoOnChoice, zone?: string): Promise<void> {
+export async function doOnWithUndo(id: string, choice: DoOnChoice, zone?: string, onRefused?: () => void): Promise<void> {
   const r = await withListTransition(1, () => doOnUndoable(id, choice, zone))
-  if (r.refused) refuse(r.label)
+  if (r.refused) { refuse(r.label); onRefused?.() }
   else if (r.entry) showUndoToast(r.label, r.entry.id)
 }
 

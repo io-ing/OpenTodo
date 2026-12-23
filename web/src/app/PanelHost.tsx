@@ -2,14 +2,15 @@
 // the task detail panel is rendered. It owns the panel's data (projects, labels,
 // memberships) so every view, and the palette, notifications and reminders, open
 // a task the same way.
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { t } from '../lib/i18n'
 import { useHabitsEnabled } from '../lib/habitPrefs'
-import { useLabels, useMembershipMap, useProjects, useTask } from '../lib/localData'
+import { useLabels, useMembershipMap, useProjects, useTask, useUserPrefsRow } from '../lib/localData'
 import { roleOf } from '../lib/sharing'
 import type { Task, User } from '../lib/types'
-import { useMediaQuery } from '../ui'
-import { closePanel, closeTaskPanel, openTaskPanel, SPLIT_EMPTY_QUERY, SPLIT_QUERY, usePanel, usePanelHandlers, useSplitEmptyPane, useSplitKind } from './panel'
+import { readTaskOpen } from '../lib/userPrefs'
+import { Dialog, useMediaQuery } from '../ui'
+import { registerTaskDialogs, closePanel, closeTaskPanel, openTaskPanel, SPLIT_EMPTY_QUERY, SPLIT_QUERY, usePanel, usePanelHandlers, useSplitEmptyPane, useSplitKind } from './panel'
 import { navigate } from './router'
 import { PanelResizeHandle, SidePanelClose } from './sidePanel'
 import { TaskDetail } from './TaskDetail'
@@ -25,6 +26,8 @@ export function useTaskDetailData() {
 }
 
 export function PanelHost({ user }: { user?: Pick<User, 'id'> }) {
+  const mode = readTaskOpen(useUserPrefsRow())
+  useLayoutEffect(() => registerTaskDialogs(mode === 'dialog'), [mode])
   const occupant = usePanel()
   const handlers = usePanelHandlers()
   const taskId = occupant?.kind === 'task' ? occupant.id : null
@@ -84,8 +87,9 @@ export function PanelHost({ user }: { user?: Pick<User, 'id'> }) {
   // is about to leave: the pane stays until a task replaces it in one step, so the slot
   // never disappears for a frame (GitHub issue 442).
   if (!shownTask || habit) return emptyPane
-  return (
+  const detail = (
     <TaskDetail
+      floating={occupant.dialog}
       // Remount per task so pickers and drafts never show the previous task's data.
       key={shownTask.id}
       taskId={shownTask.id}
@@ -98,9 +102,12 @@ export function PanelHost({ user }: { user?: Pick<User, 'id'> }) {
       onDismiss={closeTaskPanel}
       onOpen={openTaskPanel}
       onToggleComplete={handlers.toggleComplete}
-      entering={shownTask.id === enteredFor}
+      entering={!occupant.dialog && shownTask.id === enteredFor}
     />
   )
+  if (!occupant.dialog) return detail
+  return <Dialog title={t('Task details')} onClose={closePanel} size="graph" placement="sheet"
+    className="p-0!" data-task-dialog>{detail}</Dialog>
 }
 
 /** The slot's frame while a split page has no task docked: where the docked task will stand. */

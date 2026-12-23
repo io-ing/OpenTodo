@@ -6,6 +6,16 @@ import { describe, expect, it } from 'vitest'
 import { addressOf, navigate, NOTES_VIEW_KEY, parseRoute, routeBeforeFocus, routePath, setLeaveGuard, STATS_PERIODS } from './router'
 import { PERIOD_KINDS } from '../lib/stats'
 
+it('keeps a filter preset on reload and history navigation without tracking item-opening parameters', () => {
+  const q = 'no date & no start & no deadline'
+  for (const pathname of ['/views/new', '/filter']) {
+    const address = addressOf({ pathname, search: `?q=${encodeURIComponent(q)}&task=t1` })
+    expect(parseRoute(address)).toEqual({ view: 'filter', q })
+    expect(address).not.toContain('task=')
+    expect(addressOf({ pathname, search: '?task=t1' })).toBe(pathname)
+  }
+})
+
 describe('focus routes', () => {
   it('parses and prints /focus and /focus/<task id>', () => {
     expect(parseRoute('/focus')).toEqual({ view: 'focus' })
@@ -126,4 +136,10 @@ describe('Statistics on a period (statistics-time-entries D7)', () => {
   it('accepts exactly the periods Statistics offers', () => {
     expect(STATS_PERIODS).toEqual(PERIOD_KINDS)
   })
+})
+
+it('round trips the all-project timeline without changing explicit calendar routes', () => {
+  expect(parseRoute('/timeline')).toEqual({ view: 'timeline' })
+  expect(routePath({ view: 'timeline' })).toBe('/timeline')
+  expect(parseRoute('/day/2026-12-11')).toEqual({ view: 'day', date: '2026-12-11' })
 })

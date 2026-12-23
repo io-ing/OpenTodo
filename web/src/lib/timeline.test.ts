@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { axis, edges, shiftDates, spanOf, TOUCH_END_PX, touchGrab } from './timeline'
+import { edges, shiftDates, spanOf, TOUCH_END_PX, touchGrab } from './timeline'
 
 const today = '2026-10-15'
 
@@ -43,16 +43,7 @@ describe('shiftDates (month-and-timeline-views D6)', () => {
   })
 })
 
-describe('axis and edges', () => {
-  it('days, or weeks starting on the first day of the week', () => {
-    const days = axis('2026-11-10', 'day')
-    expect(days.columns[0]).toBe('2026-10-13')
-    expect(days.columns).toHaveLength(28 + 84 + 1)
-    const weeks = axis('2026-11-10', 'week', 0)
-    expect(new Date(weeks.columns[0] + 'T00:00').getDay()).toBe(0)
-    expect(weeks.columns[1]).toBe('2026-10-18')
-  })
-
+describe('dependency edges', () => {
   it('draws arrows only between open rows', () => {
     const rows = [
       { id: 'confirm', blocked_by: [], completed_at: null, deleted_at: null },

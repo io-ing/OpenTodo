@@ -3,10 +3,11 @@
 // as labelled facts under Schedule, Details and Project, each with its value in the
 // list row's words or null when unset, and the one open part editor. The desktop
 // facts column (TaskFacts) and the phone task page (PhoneTaskPage) both draw from
-// this hook, so a fact is worded and ordered in one place. A fact is a row only with
-// a value or while its editor is open; the others are the Add menu's offers
-// (task-facts-set-only).
+// this hook, so a fact is worded and ordered in one place. Editable schedule rows stay visible.
+// Other empty properties are offered through Add.
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { formatDate } from '../../lib/dates'
+import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { useFeature } from '../../lib/features'
 import type { FacetPart } from '../../lib/facets'
 import { t } from '../../lib/i18n'
@@ -64,14 +65,15 @@ export function useTaskFacts(props: PropertiesProps) {
   // Locations off in the current workspace: a set location still shows, none is offered (workspace-feature-switches D4).
   const locationsOn = useFeature('locations')
   const sectorsOn = useTimeSectors()
+  const { resolved } = useDateTimeFormat()
   const due = text('due')
   const partWord = dayPartWord(dayPartOf(task))
   const schedule: Fact[] = [
+    { id: 'when', label: t('Start date'), icon: 'calendar-range', value: task.start && task.start !== 'someday' ? formatDate(task.start, 'long', resolved) : text('when'), empty: t('Set a start') },
     { id: 'due', label: t('Do'), icon: 'sun', value: due && partWord ? `${due} · ${partWord}` : due ?? partWord, empty: t('Set a date'), tone: tone('due') },
     // The time sector (time-sectors D6): offered while unset only with the switch on; a value always shows.
     { id: 'sector', label: t('Time sector'), icon: 'calendar-range', value: text('sector'), empty: t('Set a time sector'), onlySet: !sectorsOn || !!task.recurrence },
-    { id: 'when', label: t('Start'), icon: 'calendar-range', value: text('when'), empty: t('Set a start') },
-    { id: 'deadline', label: t('Deadline'), icon: 'hourglass', value: text('deadline'), empty: t('Set a deadline'), tone: tone('deadline') },
+    { id: 'deadline', label: t('Deadline'), icon: 'hourglass', value: task.deadline ? formatDate(task.deadline, 'long', resolved) : null, empty: t('Set a deadline'), tone: tone('deadline') },
     { id: 'reminders', label: t('Reminder'), icon: 'alarm-clock', value: text('reminders'), empty: t('Add a reminder') },
     { id: 'repeat', label: t('Repeat'), icon: 'repeat', value: text('repeat'), empty: t('Doesn’t repeat') },
   ]
@@ -103,7 +105,7 @@ export function useTaskFacts(props: PropertiesProps) {
   const { readOnly } = props
   const ed = m.editing
   /** A row: a fact with a value, or one whose editor is open (from Add or a list key). */
-  const shows = (f: Fact) => f.value !== null || (!readOnly && (pe.open === f.id || (OPTIONAL.has(f.id) && ed.revealed(f.id as Optional))))
+  const shows = (f: Fact) => f.value !== null || (!readOnly && ((schedule.includes(f) && f.id !== 'sector') || pe.open === f.id || (OPTIONAL.has(f.id) && ed.revealed(f.id as Optional))))
   const offer = (fs: Fact[]): FactOffer[] => readOnly ? [] : fs.filter((f) => !f.onlySet && !shows(f)).map(({ id, label, icon }) => ({ id, label, icon }))
   const labelsShown = m.labels.length > 0 || (!readOnly && (pe.open === 'labels' || ed.revealed('labels')))
   const offers = [

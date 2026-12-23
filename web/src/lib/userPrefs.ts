@@ -123,7 +123,7 @@ export function setOthersTasksShown(shown: boolean): Promise<void> {
   return mutate('user_prefs', USER_PREFS_ID, { today_assignees: shown ? 'all' : 'mine' })
 }
 
-/** Keeps or completes a parent's open subtasks when it is completed (keep-open-subtasks D1); an ordinary op, so it works offline and syncs. */
+/** @internal Writes legacy values for compatibility tests; completion ignores this field. */
 export function setKeepOpenSubtasks(keep: boolean): Promise<void> {
   return mutate('user_prefs', USER_PREFS_ID, { complete_subtasks: keep ? 'keep' : '' })
 }
@@ -149,11 +149,11 @@ export function setUpcomingStartsWithToday(on: boolean): Promise<void> {
 }
 
 /** How a task opens from a list (OpenSpec change task-side-panel, D1): its page, or a side panel beside the list. */
-export type TaskOpenPref = 'page' | 'panel'
+export type TaskOpenPref = 'dialog' | 'page' | 'panel'
 
 /** The stored choice; empty or unknown (a newer client) reads as 'page' without rewriting the row. */
 export function readTaskOpen(row: Partial<UserPrefs> | null | undefined): TaskOpenPref {
-  return row?.task_open === 'panel' ? 'panel' : 'page'
+  return !row?.task_open || row.task_open === 'dialog' ? 'dialog' : row.task_open === 'panel' ? 'panel' : 'page'
 }
 
 /** Chooses how tasks open; an ordinary op, so it works offline and reaches the account's other devices. */

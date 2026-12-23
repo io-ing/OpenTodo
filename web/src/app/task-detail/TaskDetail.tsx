@@ -21,6 +21,7 @@ import { Facets } from './Facets'
 import { FieldsGroup } from './FieldsGroup'
 import { BillingSlot } from './BillingSlot'
 import { Subtasks } from './Subtasks'
+import { RecurringScheduleSlot } from './RecurringScheduleSlot'
 import { TaskActionsMenu } from './TaskActionsMenu'
 import { startFocusOn } from '../focus/startFocus'
 import { act } from '../actionError'
@@ -41,6 +42,7 @@ export interface TaskDetailProps {
   initial?: Task
   /** The panel was closed before this task opened: it slides in (web-app "Overlay motion"). */
   entering?: boolean
+  floating?: boolean
   /** Signed-in account; enables the assignee row (task-assignment). */
   userId?: string
   /** Viewer of the task's shared project: values read as text, no Complete or Delete. */
@@ -61,7 +63,7 @@ export function TaskDetail(props: TaskDetailProps) {
   return <FeatureScopeProvider value={useWorkspaceIdOfTask(props.taskId)}><TaskDetailBody {...props} /></FeatureScopeProvider>
 }
 
-function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, onDismiss, onOpen, onToggleComplete, readOnly: viewer = false, entering = false }: TaskDetailProps) {
+function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, onDismiss, onOpen, onToggleComplete, readOnly: viewer = false, entering = false, floating = false }: TaskDetailProps) {
   const panel = useRef<HTMLElement>(null)
   const m = useTaskDetail({ taskId, initial, readOnly: viewer, projects, labelMap, onClose, onOpen, onToggleComplete, scope: panel })
   // On This occurrence a series' values show without editing them: an edit there
@@ -74,12 +76,12 @@ function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, 
   // Closing the panel (not switching its task) slides it out on a copy (motion-v2 D5).
   useLayoutEffect(() => {
     const el = panel.current
-    return () => { if (panelTaskId() === null) playExit(el, { className: 'panel-exit' }) }
-  }, [])
+    return () => { if (!floating && panelTaskId() === null) playExit(el, { className: 'panel-exit' }) }
+  }, [floating])
   // Below 48 rem the panel is as wide as the page, a sheet over the list (tablet-layouts): while
   // it is on screen the page behind it is inert (setPanelCovering), so focus moves into the
   // panel; closing it puts focus back where it was when the panel opened (panel.ts).
-  const covers = !useMediaQuery('(min-width: 48rem)')
+  const covers = !useMediaQuery('(min-width: 48rem)') && !floating
   const shown = !!m.task
   useEffect(() => {
     const el = panel.current
@@ -99,8 +101,8 @@ function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, 
 
   return (
     <aside ref={panel} data-detail-for={task.id} data-detail-variant="panel"
-      className={`fixed inset-y-0 inset-e-0 z-panel flex w-full flex-col border-s border-default bg-surface pb-safe max-[56.25rem]:pe-safe shadow-3 md:max-w-md min-[56.25rem]:relative min-[56.25rem]:z-auto min-[56.25rem]:w-(--panel-w) min-[56.25rem]:max-w-none min-[56.25rem]:shadow-none ${entering ? 'panel-enter' : ''}`}>
-      <PanelResizeHandle />
+      className={floating ? 'flex h-[56dvh] flex-col sm:h-[min(76dvh,48rem)]' : `fixed inset-y-0 inset-e-0 z-panel flex w-full flex-col border-s border-default bg-surface pb-safe max-[56.25rem]:pe-safe shadow-3 md:max-w-md min-[56.25rem]:relative min-[56.25rem]:z-auto min-[56.25rem]:w-(--panel-w) min-[56.25rem]:max-w-none min-[56.25rem]:shadow-none ${entering ? 'panel-enter' : ''}`}>
+      {!floating && <PanelResizeHandle />}
       {/* Sticky header (ux-overhaul, web-app "Task panel layout"): the checkbox, the title, the menu, Close. */}
       <div data-panel-header className="border-b border-default pt-[max(0.5rem,var(--safe-top))]">
         {m.parents.length > 0 && (
@@ -123,7 +125,7 @@ function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, 
           <IconButton icon="clock" label={t('Start focus')} onClick={() => act(startFocusOn(task.id))} data-panel-focus className="touch-target" />
         )}
         <TaskActionsMenu m={m} page={false} readOnly={locked} onOpen={onOpen} />
-        <IconButton icon="x" label={t('Close')} onClick={onDismiss ?? onClose} data-overlay-close className="touch-target" />
+        {!floating && <IconButton icon="x" label={t('Close')} onClick={onDismiss ?? onClose} data-overlay-close className="touch-target" />}
         </div>
       </div>
       {viewer && <ReadOnlyNote />}
@@ -143,6 +145,7 @@ function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, 
           {/* Billable and the billing text, for people with Billing on (billable-tasks). */}
           <BillingSlot task={task} readOnly={locked} />
           <Subtasks task={task} items={m.children} progress={m.progress} readOnly={locked} onToggle={m.toggle} onOpen={onOpen} />
+          <RecurringScheduleSlot task={task} readOnly={locked} />
           <AttachmentsRow taskId={task.id} userId={userId} role={roleOf(task.project_id, m.memberships ?? new Map())} dropTarget={panel} />
           <TaskNotes task={task} readOnly={locked} />
         </div>

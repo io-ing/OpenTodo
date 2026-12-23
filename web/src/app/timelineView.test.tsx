@@ -15,7 +15,7 @@ import { click, flush, key, render, waitFor } from '../ui/test-utils'
 import { panelTaskId, resetPanel } from './panel'
 import { TaskListView } from './TaskListView'
 import { TOUCH_HOLD_MS } from '../lib/dnd'
-import { edgeStepX, notePlacement, rowMetrics } from './TimelineView'
+import { edgeStepX, notePlacement, rowMetrics, TimelineView } from './TimelineView'
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -25,6 +25,7 @@ beforeEach(async () => {
   resetDeviceId()
   resetPanel()
   localStorage.clear()
+  localStorage.setItem('ot.timeline.zoom', 'day')
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
 })
 afterEach(() => {
@@ -610,7 +611,7 @@ describe('the range\'s controls (touch-open-and-controls)', () => {
     const { r, range } = await ranged()
     expect(range().getAttribute('role')).toBe('group')
     expect(range().getAttribute('aria-label')).toBe('Range')
-    expect([...range().querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Earlier', 'Today', 'Later'])
+    expect([...range().querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Fit', 'Earlier', 'Today', 'Later', 'Zoom in', 'Date range'])
     // Laid over the grid's corner, outside the grid itself (after it, so it draws above the sticky axis): the grid's keys never reach the buttons.
     const grid = r.container.querySelector('[data-timeline] [role="grid"]')!
     expect(range().previousElementSibling).toBe(grid)
@@ -619,61 +620,102 @@ describe('the range\'s controls (touch-open-and-controls)', () => {
     await r.unmount()
   })
 
-  it('in Days, Later starts the timeline one week later, Earlier moves it back, and Today returns after a move; nothing is written', async () => {
+  it('scrolls by a week without removing earlier dates; Today returns and no task data is written', async () => {
     const { r, button, first, left } = await ranged()
+    const grid = r.container.querySelector<HTMLElement>('[data-timeline] [role="grid"]')!
     const writes = await db.outbox.count()
-    // 32 px a day from 4 October: the 3rd of November is 30 days in.
+    const start = grid.scrollLeft
+    const bar = left()
+    await click(button('Later'))
+    expect(grid.scrollLeft).toBeCloseTo(start + 7 * 32)
     expect(first()).toBe('4')
-    expect(left()).toBe(30 * 32)
-    await click(button('Later'))
-    expect(first()).toBe('11')
-    expect(left()).toBe(23 * 32)
+    expect(left()).toBe(bar)
     await click(button('Earlier'))
-    expect(first()).toBe('4')
-    await click(button('Earlier'))
-    expect(first()).toBe('27')
-    expect(left()).toBe(37 * 32)
+    expect(grid.scrollLeft).toBeCloseTo(start)
     await click(button('Later'))
-    await click(button('Later'))
-    await click(button('Later'))
-    expect(first()).toBe('18')
     await click(button('Today'))
-    expect(first()).toBe('4')
-    expect(left()).toBe(30 * 32)
-    expect(r.container.querySelector('[data-today-mark]')).not.toBeNull()
-    // Opening the project marks it seen a moment later (feed_seen_at); the range itself writes nothing.
+    expect(grid.scrollLeft).toBeCloseTo(start)
     expect((await db.outbox.toArray()).slice(writes).filter((o) => o.field !== 'feed_seen_at')).toEqual([])
     await r.unmount()
   })
 
-  it('in Weeks, Later and Earlier move the range by four weeks, and Today returns', async () => {
-    const { r, button, first, left } = await ranged()
+  it('scrolls four weeks at week scale, and returns to Today', async () => {
+    const { r, button } = await ranged()
     await chooseZoom(r.container, 'week')
-    // A week's column is seven days wide: a day's width, whatever it is, from the header.
-    const day = parseFloat(r.container.querySelectorAll<HTMLElement>('[data-timeline] [role="columnheader"]')[1].style.width) / 7
-    const start = { first: first(), left: left() }
+    const grid = r.container.querySelector<HTMLElement>('[data-timeline] [role="grid"]')!
+    const start = grid.scrollLeft
     await click(button('Later'))
-    expect(first()).not.toBe(start.first)
-    expect(left()).toBe(start.left - 28 * day)
+    expect(grid.scrollLeft).toBeCloseTo(start + 28 * 14)
     await click(button('Earlier'))
-    expect({ first: first(), left: left() }).toEqual(start)
-    await click(button('Earlier'))
-    expect(left()).toBe(start.left + 28 * day)
+    expect(grid.scrollLeft).toBeCloseTo(start)
+    await click(button('Later'))
     await click(button('Today'))
-    expect({ first: first(), left: left() }).toEqual(start)
+    expect(grid.scrollLeft).toBeCloseTo(start)
     await r.unmount()
   })
 
-  it('the keys still move the range: ] later, [ earlier, t back to today', async () => {
-    const { r, first } = await ranged()
+  it('the keys scroll through the continuous range and t returns to today', async () => {
+    const { r } = await ranged()
+    const grid = r.container.querySelector<HTMLElement>('[data-timeline] [role="grid"]')!
+    const start = grid.scrollLeft
     await key(document.body, ']')
-    expect(first()).toBe('11')
+    expect(grid.scrollLeft).toBeCloseTo(start + 7 * 32)
     await key(document.body, ']')
-    expect(first()).toBe('18')
+    expect(grid.scrollLeft).toBeCloseTo(start + 14 * 32)
     await key(document.body, '[')
-    expect(first()).toBe('11')
+    expect(grid.scrollLeft).toBeCloseTo(start + 7 * 32)
     await key(document.body, 't')
-    expect(first()).toBe('4')
+    expect(grid.scrollLeft).toBeCloseTo(start)
     await r.unmount()
   })
+})
+
+it('keeps undated tasks under their projects in the combined timeline', async () => {
+  const first = await createTask({ title: 'Read course' })
+  const second = await createTask({ title: 'Train', due: { date: '2026-11-01' } })
+  const tasks = (await db.tasks.bulkGet([first, second])).filter((task): task is Task => !!task)
+  const r = await render(<TimelineView keepUndatedInGroup today="2026-11-01" editable={false} selectedId={null} onSelect={() => {}} onOpen={() => {}}
+    groups={tasks.map((task, i) => ({ key: String(i), heading: i ? 'Exercise' : 'Study', rows: [{ task, depth: 0 }] }))} byId={new Map(tasks.map((task) => [task.id, task]))} />)
+  const grid = r.container.querySelector('[role="grid"]')!
+  expect(grid.textContent).toContain('Study')
+  expect(grid.textContent).toContain('Exercise')
+  expect(grid.textContent).not.toContain('Unscheduled')
+  expect(r.container.querySelector(`[data-timeline-row="${first}"]`)).not.toBeNull()
+  await r.unmount()
+})
+
+it('folds nested branches independently of the list and keeps the full range and visible arrows', async () => {
+  const project_id = await timeline()
+  const parent = await createTask({ title: 'Plan', project_id })
+  const middle = await createTask({ title: 'Course', project_id, parent_id: parent })
+  const child = await createTask({ title: 'Week', project_id, parent_id: middle, deadline: '2027-08-01' })
+  const other = await createTask({ title: 'Review', project_id, deadline: '2026-11-12' })
+  await updateTask(other, { blocked_by: [child] })
+  localStorage.setItem('opentodo.collapsed', JSON.stringify([parent]))
+  const r = await render(<TaskListView route={{ view: 'project', id: project_id }} />)
+  const row = (id: string) => r.container.querySelector(`[data-timeline-row="${id}"]`)
+  const toggle = (id: string) => click(row(id)!.querySelector('[data-timeline-fold]')!)
+  await waitFor(() => !!row(child))
+  const range = () => r.container.querySelector('[data-timeline]')!.getAttribute('data-range-to')
+  const end = range()
+  expect(r.container.querySelector('[data-arrow]')).toBeTruthy()
+  expect(r.container.querySelector('[data-timeline-group="unscheduled"]')).toBeNull()
+  await toggle(middle)
+  expect(row(child)).toBeNull()
+  expect(r.container.querySelector('[data-arrow]')).toBeNull()
+  expect(range()).toBe(end)
+  await toggle(parent)
+  expect(row(middle)).toBeNull()
+  expect(row(other)).toBeTruthy()
+  await toggle(parent)
+  expect(row(middle)?.querySelector('[data-timeline-fold]')?.getAttribute('aria-expanded')).toBe('false')
+  expect(row(child)).toBeNull()
+  await click(r.container.querySelector('[data-project-layouts] [aria-label="Expand all"]')!)
+  expect(row(child)).toBeTruthy()
+  expect(r.container.querySelector('[data-arrow]')).toBeTruthy()
+  await click(r.container.querySelector('[data-project-layouts] [aria-label="Collapse all"]')!)
+  expect(row(parent)).toBeTruthy()
+  expect(row(middle)).toBeNull()
+  expect(localStorage.getItem('opentodo.collapsed')).toBe(JSON.stringify([parent]))
+  await r.unmount()
 })

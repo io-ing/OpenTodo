@@ -34,7 +34,7 @@ export default function WhenEditor({ task, readOnly, anchor, segment, onSegment,
     sector: task.sector ? () => act(setSectorWithUndo(task.id, '')) : undefined,
   }
   return (
-    <FacetEditor anchor={anchor} icon="calendar-days" title={t('When')} onClose={onClose} onClear={clear[segment]}
+    <FacetEditor stable anchor={anchor} icon="calendar-days" title={t('When')} onClose={onClose} onClear={clear[segment]}
       header={<WhenSegmentPicker value={segment} onChange={onSegment} sector={sector} />} width="sm:w-[28rem]">
       <WhenControl task={task} readOnly={readOnly} segment={segment} onOpen={onOpen} onClose={onClose} onAddLocation={onAddLocation} />
     </FacetEditor>

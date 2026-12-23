@@ -7,7 +7,8 @@ import { t } from '../../lib/i18n'
 import type { ProjectRef } from '../../lib/nlp'
 import { deadlineMarkers } from '../../lib/calendar'
 import type { Project, Task } from '../../lib/types'
-import { MenuItem, MenuSeparator, PageHeader } from '../../ui'
+import { Button, MenuItem, MenuSeparator, PageHeader } from '../../ui'
+import { navigate } from '../router'
 import { saveTray } from './planSource'
 import { useAddHere, type AddHere } from './addHere'
 import { ProjectionsMenuItem } from './projectionSwitches'
@@ -36,7 +37,7 @@ export interface CalendarChrome {
 /** The calendar's page header, or the project page's header in a project's Calendar layout (design D5). */
 export function CalendarPageHeader({ chrome, ...parts }: { chrome: Pick<CalendarChrome, 'scope'> } & CalendarHeaderParts) {
   if (chrome.scope) return <>{chrome.scope.header(parts)}</>
-  return <PageHeader title={parts.title} help="calendar" meta={parts.meta ?? undefined} actions={parts.actions} overflow={parts.overflow} />
+  return <PageHeader title={parts.title} help="calendar" meta={parts.meta ?? undefined} actions={<>{parts.actions}<Button variant="ghost" size="sm" icon="calendar-range" aria-label={t('All projects timeline')} data-all-projects-timeline onClick={() => navigate({ view: 'timeline' })}>{t('Timeline')}</Button></>} overflow={parts.overflow} />
 }
 
 /**

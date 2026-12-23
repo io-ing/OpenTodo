@@ -85,10 +85,8 @@ func openCount(t *testing.T, out map[string]any) int {
 	return -1
 }
 
-// TestCompleteTasksCascade (keep-open-subtasks D4): complete_tasks completes a
-// task's open subtasks at every depth by default, and only the task while the
-// user keeps open subtasks.
-func TestCompleteTasksCascade(t *testing.T) {
+// Parent completion leaves descendant states unchanged, including legacy preferences.
+func TestCompleteTasksIndependent(t *testing.T) {
 	f := newFixture(t)
 	c := agent("u1")
 	f.task("u1", "trip", "Plan trip", nil)
@@ -97,7 +95,7 @@ func TestCompleteTasksCascade(t *testing.T) {
 	f.task("u1", "visa", "Visa", map[string]any{"parent_id": "trip", "completed_at": 5})
 	f.mustCall(c, "complete_tasks", map[string]any{"ids": []string{"trip"}})
 	for _, id := range []string{"trip", "hotel", "prices"} {
-		if f.entity("u1", "task", id).Number("completed_at") == 0 {
+		if (f.entity("u1", "task", id).Number("completed_at") != 0) != (id == "trip") {
 			t.Fatalf("%s not completed", id)
 		}
 	}

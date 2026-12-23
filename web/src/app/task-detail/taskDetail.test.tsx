@@ -233,9 +233,9 @@ describe('entity pickers (3.1–3.4)', () => {
 describe('deadline part (OpenSpec deadlines 3.1, task-panel-facets)', () => {
   it('typing fri writes the next Friday and leaves the due date alone; the part shows the date and countdown', async () => {
     const id = await createTask({ title: 'Report', due: { date: '2026-10-15' } })
-    const { row, add, editor, unmount } = await open(id)
-    expect(row('deadline')).toBeNull()
-    await add('Deadline')
+    const { row, editor, unmount } = await open(id)
+    await click(row('deadline'))
+    await waitFor(() => !!editor()?.querySelector('[data-when-segment="deadline"]'))
     const input = editor()!.querySelector('[data-when-segment="deadline"] input') as HTMLInputElement
     await waitFor(() => document.activeElement === input, 'focus in the deadline field')
     await type(input, 'fri')
@@ -277,9 +277,9 @@ describe('deadline part (OpenSpec deadlines 3.1, task-panel-facets)', () => {
 describe('start part and evening (OpenSpec someday-and-evening 3.2, task-panel-facets)', () => {
   it('a start after the due date is refused in the field', async () => {
     const id = await createTask({ title: 'Report', due: { date: '2026-10-16' } })
-    const { row, add, editor, unmount } = await open(id)
-    expect(row('when')).toBeNull()
-    await add('Start')
+    const { row, editor, unmount } = await open(id)
+    await click(row('when'))
+    await waitFor(() => !!editor()?.querySelector('[data-when-segment="start"]'))
     expect(row('when').textContent).toContain('Start')
     const input = editor()!.querySelector('[data-when-segment="start"] input') as HTMLInputElement
     await waitFor(() => document.activeElement === input, 'focus in the start field')
@@ -298,7 +298,8 @@ describe('start part and evening (OpenSpec someday-and-evening 3.2, task-panel-f
   it('parks from the Start segment, adds This Evening, and passes axe', async () => {
     const id = await createTask({ title: 'Idea', due: { date: '2026-10-16' } })
     const { row, add, editor, unmount } = await open(id)
-    await add('Start')
+    await click(row('when'))
+    await waitFor(() => !!editor()?.querySelector('[data-when-segment="start"]'))
     await click([...editor()!.querySelectorAll('button')].find((b) => b.textContent?.includes('Someday'))!)
     await waitFor(async () => (await db.tasks.get(id))!.start === 'someday', 'parked')
     if (editor()) { await key(editor()!, 'Escape'); await waitFor(() => !editor(), 'the editor closed') }

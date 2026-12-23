@@ -88,7 +88,7 @@ describe('the schedule', () => {
     expect(document.querySelector('[data-schedule-now]')!.textContent).toBe('Now 10:05')
     expect(rows().map((x) => x.textContent)).toEqual(['10:00Write, Now', '12:00Lunch, Work', '14:00Nap'])
     expect(rows()[0].hasAttribute('data-current')).toBe(true)
-    expect(document.querySelector('[data-schedule-calendar]')!.textContent).toBe('Open the calendar')
+    expect(document.querySelector('[data-schedule-calendar]')!.textContent).toBe("Open today's day view")
     await r.unmount()
   })
 

@@ -2,6 +2,7 @@
 // The task as a page (OpenSpec change task-full-page): a task opens at /task/<id>
 // with the breadcrumb and its place in the list, j and k step through that list,
 // Esc returns to it with the task selected, and a reload or a link renders the page.
+import { setTaskOpen } from '../lib/userPrefs'
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,6 +25,7 @@ beforeEach(async () => {
   await db.delete()
   await db.open()
   resetDeviceId()
+  await setTaskOpen('page')
   resetPanel()
   resetTaskTrail()
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
@@ -361,7 +363,7 @@ describe('the docked panel path', () => {
 })
 
 describe('the facts column', () => {
-  it('lists the facts with a value, offers the rest in one Add menu, and opens the same editor as the panel', async () => {
+  it('keeps scheduling visible and offers other unset properties in Add', async () => {
     const id = await createTask({ title: 'Call the plumber', priority: 2, due: { date: '2099-03-04' } })
     navigate({ view: 'task', id })
     const r = await render(<Shell user={user} onLogout={() => {}} />)
@@ -370,23 +372,25 @@ describe('the facts column', () => {
     const fact = (name: string) => facts.querySelector<HTMLElement>(`[data-fact="${name}"]`)
     // What is set, and no heading over rows that name themselves (task-facts-set-only).
     // A dated task without a project has none (inbox-means-unplaced): no "No project" row, Project is in Add.
-    expect([...facts.querySelectorAll('[data-fact]')].map((el) => el.getAttribute('data-fact'))).toEqual(['due', 'priority'])
+    expect([...facts.querySelectorAll('[data-fact]')].map((el) => el.getAttribute('data-fact'))).toEqual(['when', 'due', 'deadline', 'reminders', 'repeat', 'priority'])
     expect(facts.querySelector('[data-fact-group] h3')).toBeNull()
     expect(fact('priority')!.textContent).toContain('Priority 2')
     expect(facts.querySelector('[data-part].text-faint')).toBeNull()
     // The rest is one Add menu.
     await click(facts.querySelector<HTMLElement>('[data-add-property] button[aria-haspopup="menu"]')!)
     const items = [...document.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent ?? '')
-    for (const name of ['Start', 'Deadline', 'Reminder', 'Repeat', 'Estimate', 'Labels', 'Project', 'Parent task', 'Choose files…', 'Add a link…']) expect(items.some((l) => l.startsWith(name)), name).toBe(true)
+    for (const name of ['Estimate', 'Labels', 'Project', 'Parent task', 'Choose files…', 'Add a link…']) expect(items.some((l) => l.startsWith(name)), name).toBe(true)
     expect(items.some((l) => l.startsWith('Priority'))).toBe(false)
-    await click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.startsWith('Deadline'))!)
+    expect(items.some(l => l.startsWith('Deadline'))).toBe(false)
+    await key(document.activeElement as HTMLElement, 'Escape')
+    await click(fact('deadline')!.querySelector('button')!)
     // Its row shows while its editor is open, anchored there, on the Deadline segment.
     await waitFor(() => !!document.querySelector('[role="dialog"]') && !!fact('deadline'), 'the deadline editor and its row')
     expect(fact('deadline')!.querySelector('button')!.getAttribute('aria-expanded')).toBe('true')
     expect(document.querySelector('[role="dialog"] [aria-pressed="true"], [role="dialog"] [aria-checked="true"], [role="dialog"] [aria-selected="true"]')?.textContent).toContain('Deadline')
-    // Closed without a date, the row leaves again and focus is back on Add.
+    // Empty scheduling fields remain directly editable.
     await key(document.activeElement as HTMLElement, 'Escape')
-    await waitFor(() => !fact('deadline') && document.activeElement === facts.querySelector('[data-add-property] button[aria-haspopup="menu"]'), 'the row gone, focus on Add')
+    await waitFor(() => fact('deadline')?.querySelector('button')?.getAttribute('aria-expanded') === 'false', 'closed and visible')
     await r.unmount()
   })
 

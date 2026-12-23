@@ -51,11 +51,11 @@ describe('completion writes completed_by', () => {
     expect([row.completed_at, row.completed_by]).toEqual([null, null])
   })
 
-  it('cascades to open subtasks', async () => {
+  it('does not write completion attribution on a child', async () => {
     const parent = await createTask({ title: 'Trip' })
     const child = await createSubtask(parent, 'Pack')
     await setTaskCompleted(parent, true)
-    expect((await db.tasks.get(child))!.completed_by).toBe('u-ana')
+    expect((await db.tasks.get(child))!.completed_by).toBeNull()
   })
 
   it('the occurrence record of a recurring task carries it, the series does not', async () => {

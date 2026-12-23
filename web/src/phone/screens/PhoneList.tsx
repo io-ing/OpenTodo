@@ -95,7 +95,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
         <div aria-hidden className="phone-glow" data-hue={route.view === 'project' && currentProject?.color ? hueFor(currentProject.color) : undefined} />
         <div className="px-4" data-phone-list-body>
         {route.view === 'project' && currentProject ? (
-            <ProjectHeader project={currentProject} userId={userId} extraGroups={s.boardGroups} print
+            <ProjectHeader project={currentProject} userId={userId} extraGroups={s.boardGroups} secondary={s.projectDepth} print
               phone={{ slots: phoneActions.slots, groups: phoneGroups(phoneActions.projectItems) }} />
           ) : (
             <ListHeader route={route} title={s.title} label={currentLabel} meta={s.meta} subtitle={s.methodSubtitle} briefing={isToday ? withoutLate(s.briefing) : s.briefing} briefBriefing actions={null} phone={phoneActions} agenda={agenda.toggle} upcomingEvents={upcomingCal.toggle} />

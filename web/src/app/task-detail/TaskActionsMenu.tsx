@@ -10,6 +10,7 @@ import { duplicateTask } from '../../lib/templates'
 import { originRemovedUndoable } from '../../lib/undoActions'
 import { t } from '../../lib/i18n'
 import { Icon, Menu, MenuGroup, MenuItem, MenuSeparator } from '../../ui'
+import { copyWindowToChildren } from '../bulk/BulkActions'
 import { act } from '../actionError'
 import { navigate } from '../router'
 import { requestAttach } from './attachRequest'
@@ -35,6 +36,8 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step }: { m: TaskDe
         <MenuItem label={t('Previous task')} icon="arrow-up" disabled={!step.hasPrev} onSelect={() => step.onStep(-1)} data-task-prev />
       </>}
       <MenuItem label={t('Copy link')} icon="link" onSelect={m.copyLink} />
+      {!readOnly && task.start && task.start !== 'someday' && task.deadline && m.children.some(child => !child.completed_at) &&
+        <MenuItem label={t('Copy date range to subtasks')} icon="calendar-range" onSelect={() => copyWindowToChildren(task.id)} />}
       <MenuItem label={t('Help')} icon="circle-help" description={t('The guide to the task page')} onSelect={() => openHelp('task-panel')} />
       {!page && <MenuItem label={t('Expand')} icon="external-link" description={t('Open the task as a page')} onSelect={() => navigate({ view: 'task', id: task.id })} />}
       {/* What links with the task (notes-graph D3), offered while something does. */}

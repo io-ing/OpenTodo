@@ -107,6 +107,7 @@ function PullHost({ scroller }: Scroller) {
 // Plan, the calendar's least used mode, loads on first use (multi-day-tasks kept the first load in its budget).
 const PlanView = lazy(() => import('./PlanView').then((m) => ({ default: m.PlanView })))
 // Month and Quarter load on first use too (quarter-view-and-plan-spans): several months' grids stay off the first load.
+const AllProjectsTimeline = lazy(() => import('./AllProjectsTimeline'))
 const MonthView = lazy(() => import('./MonthView').then((m) => ({ default: m.MonthView })))
 const QuarterView = lazy(() => import('./QuarterView'))
 const TriageView = lazy(() => import('./TriageView').then((m) => ({ default: m.TriageView })))
@@ -443,8 +444,8 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
             <AskScreen role={user.role} name={user.name} />
           ) : route.view === 'day' || route.view === 'week' ? (
             <Suspense fallback={SCREEN_LOADING}><CalendarView mode={route.view} date={route.date} /></Suspense>
-          ) : route.view === 'month' || route.view === 'quarter' || route.view === 'plan' ? (
-            <Suspense fallback={null}>{route.view === 'month' ? <MonthView date={route.date} /> : route.view === 'quarter' ? <QuarterView date={route.date} /> : <PlanView date={route.date} />}</Suspense>
+          ) : route.view === 'timeline' || route.view === 'month' || route.view === 'quarter' || route.view === 'plan' ? (
+            <Suspense fallback={null}>{route.view === 'timeline' ? <AllProjectsTimeline /> : route.view === 'month' ? <MonthView date={route.date} /> : route.view === 'quarter' ? <QuarterView date={route.date} /> : <PlanView date={route.date} />}</Suspense>
           ) : (
             // App renders the invite, reset, capture and display screens itself; a stray /invite, /reset, /share or /display route inside the shell falls back to the Inbox.
             <ListScreen route={route.view === 'invite' || route.view === 'project-invite' || route.view === 'workspace-invite' || route.view === 'reset' || route.view === 'confirm-email' || route.view === 'forgot' || route.view === 'verify' || route.view === 'public' || route.view === 'share' || route.view === 'display' ? { view: 'inbox' } : route} user={user} phoneUi={phoneUi} onMenu={openDrawer} />

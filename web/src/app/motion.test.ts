@@ -97,6 +97,18 @@ describe('withListTransition gates', () => {
     expect(start).not.toHaveBeenCalled()
   })
 
+  it.each(['data-project-schedule', 'data-when-segments'])('keeps %s clickable during a blur save', async attr => {
+    const { start } = stubTransitions()
+    const panel = document.createElement('div')
+    panel.setAttribute(attr, '')
+    document.body.append(panel)
+    try {
+      expect(await withListTransition(1, async () => 'saved')).toBe('saved')
+      expect(start).not.toHaveBeenCalled()
+    } finally { panel.remove() }
+    expect(canReflow(1)).toBe(true)
+  })
+
   it('names at most the cap of rows, only while the transition runs', async () => {
     rows(200)
     const { calls, named } = stubTransitions()

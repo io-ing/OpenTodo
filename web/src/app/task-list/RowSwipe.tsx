@@ -3,17 +3,15 @@
 // and the one-time cue.
 // Moves are applied to the row's children directly, so a gesture re-renders the
 // row once (when it locks a direction), not on every pixel.
-import { type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTask } from '../../lib/localData'
-import { addDaysISO, formatDate, formatTime, logicalToday, quickChoices } from '../../lib/dates'
+import { formatDate, formatTime, logicalToday } from '../../lib/dates'
 import { addTaskToSlot, liveSlots, slotName, useSlots } from '../../lib/slots'
 import { runSlot } from '../calendar/slotActions'
 import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
-import { Dialog, Icon } from '../../ui'
-import { act } from '../actionError'
-import { calendarEditWithUndo, parkWithUndo } from '../undoable'
-import { DateField } from '../datetime/DateField'
+import { Icon } from '../../ui'
+import { lazy } from '../../lib/lazy'
 import { prefersReducedMotion, tick } from '../motion'
 import { beginSwipe, revealed, SWIPE, type SwipeDir } from '../rowSwipe'
 import { showBulkToast } from '../bulk/toastStore'
@@ -126,6 +124,7 @@ export function useRowSwipe({ task, enabled, onComplete, onEditTitle, onSchedule
 
 // The Schedule sheet lives outside the row and the menu that ask for it (both may unmount
 // as it opens: a menu closes, a row departs); the list renders its host once.
+const RowScheduleSheet = lazy(() => import('./RowScheduleSheet'))
 const scheduleId = createStore<string | null>('rowSchedule', null)
 export const openRowSchedule = scheduleId.set
 
@@ -136,11 +135,10 @@ export function RowScheduleHost() {
   const draw = useContext(ScheduleSheetDrawContext)
   if (!id || !task) return null
   const close = () => openRowSchedule(null)
-  return draw ? draw(task, close) : <RowScheduleSheet task={task} onClose={close} />
+  return draw ? draw(task, close) : <Suspense fallback={null}><RowScheduleSheet task={task} onClose={close} /></Suspense>
 }
 
 export type ScheduleChoice = { id: string; label: string; apply: () => Promise<void> }
-type Choice = ScheduleChoice
 
 /**
  * The slots a Schedule sheet offers (calendar-slots D10): today's and those of the task's day
@@ -158,54 +156,6 @@ export function useSlotChoices(task: Task): ScheduleChoice[] {
       label: s.date === today ? t('Add to {slot} {time}', { slot: slotName(s), time: formatTime(s.start) }) : t('Add to {slot} {time}, {day}', { slot: slotName(s), time: formatTime(s.start), day: formatDate(s.date!, 'compact') }),
       apply: () => runSlot(addTaskToSlot(s.id, task.id)).then(() => undefined),
     }))
-}
-
-/**
- * The day a choice sets: the task keeps its time, a parked task comes back. One step of undo
- * history with the Undo toast, as a drop on a calendar day (undo-row-schedule).
- */
-async function schedule(task: Task, date: string): Promise<void> {
-  const patch: Partial<Task> = { due: task.due ? { ...task.due, date } : { date } }
-  if (task.start === 'someday') patch.start = null
-  await calendarEditWithUndo(task.id, patch)
-}
-
-/** The Schedule sheet of a left swipe and of the touch row menu: five choices (design D3). */
-export function RowScheduleSheet({ task, onClose }: { task: Task; onClose: () => void }) {
-  const [picking, setPicking] = useState(false)
-  const today = logicalToday()
-  const nextWeek = quickChoices('start', today).find((c) => c.id === 'next-week')?.date ?? addDaysISO(today, 7)
-  const choices: Choice[] = [
-    { id: 'today', label: t('Today'), apply: () => schedule(task, today) },
-    { id: 'tomorrow', label: t('Tomorrow'), apply: () => schedule(task, addDaysISO(today, 1)) },
-    { id: 'next-week', label: t('Next week'), apply: () => schedule(task, nextWeek) },
-    { id: 'someday', label: t('Someday'), apply: () => parkWithUndo(task.id) },
-  ]
-  const slotChoices = useSlotChoices(task)
-  const run = (c: Choice) => { onClose(); void act(c.apply()) }
-  return (
-    <Dialog title={t('Schedule')} onClose={onClose} size="sm" placement="sheet" testId="row-schedule-sheet">
-      {picking ? (
-        <DateField label={t('Date')} autoFocus value={task.due?.date ?? null} onChange={(iso) => { onClose(); if (iso) void act(schedule(task, iso)) }} />
-      ) : (
-        <div className="grid gap-1" role="group" aria-label={t('Schedule')}>
-          {choices.slice(0, 3).map((c) => <SheetChoice key={c.id} id={c.id} label={c.label} onClick={() => run(c)} />)}
-          <SheetChoice id="pick" label={t('Pick a day…')} onClick={() => setPicking(true)} />
-          <SheetChoice id="someday" label={choices[3].label} onClick={() => run(choices[3])} />
-          {slotChoices.map((c) => <SheetChoice key={c.id} id={c.id} label={c.label} onClick={() => run(c)} />)}
-        </div>
-      )}
-    </Dialog>
-  )
-}
-
-function SheetChoice({ id, label, onClick }: { id: string; label: string; onClick: () => void }) {
-  return (
-    <button type="button" data-schedule-choice={id} onClick={onClick}
-      className="flex min-h-12 items-center rounded-control px-3 text-start text-body hover:bg-sunken dark:hover:bg-raised">
-      {label}
-    </button>
-  )
 }
 
 const CUE_KEY = 'opentodo.swipe-cue'

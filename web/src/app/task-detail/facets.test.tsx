@@ -19,11 +19,11 @@ const visibleItems = (root: ParentNode) => root.querySelectorAll('[data-facets] 
 const lineText = (root: ParentNode, facet: string) => { const el = root.querySelector(`[data-facet="${facet}"]`); return el ? visibleText(el).replace(/\s+/g, ' ').trim() : '' }
 
 describe('facet lines', () => {
-  it('an empty task reads Where, When "Not scheduled" and How a faint "Priority", with Add: at most seven items', async () => {
+  it('an empty task reads Where, When with schedule controls and How a faint "Priority", with Add: at most seven items', async () => {
     const id = await createTask({ title: 'Blank' })
     const { container, unmount } = await open(id)
     expect(lineText(container, 'where')).toContain('Inbox')
-    expect(lineText(container, 'when')).toContain('Not scheduled')
+    expect(lineText(container, 'when')).toContain('Start date')
     expect(lineText(container, 'how')).toContain('Priority')
     expect(container.querySelector('[data-facet="who"]')).toBeNull()
     const items = visibleItems(container)

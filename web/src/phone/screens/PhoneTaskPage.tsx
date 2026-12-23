@@ -22,6 +22,7 @@ import { PartEditor, type PropertiesProps } from '../../app/task-detail/Facets'
 import { FieldsGroup } from '../../app/task-detail/FieldsGroup'
 import { useFollowing, useOccurrenceView } from '../../app/task-detail/occurrenceView'
 import { RotationLine } from '../../app/task-detail/RotationLine'
+import { RecurringScheduleSlot } from '../../app/task-detail/RecurringScheduleSlot'
 import { Subtasks } from '../../app/task-detail/Subtasks'
 import { TaskActionsMenu } from '../../app/task-detail/TaskActionsMenu'
 import { ReadOnlyNote, TaskRelations } from '../../app/task-detail/TaskHead'
@@ -97,7 +98,6 @@ function Body({ m, task, viewer, readOnly, locked, root, facts: props, nav, onBa
   const [footer, setFooter] = useState<HTMLDivElement | null>(null)
 
   const fixed = (x: Fact) => readOnly || (x.id === 'origin' && !!f.parts.get('origin')?.fixed)
-  // What the task has, as rows (task-facts-set-only); a fact picked from Add is a row while its sheet is open.
   const schedule = f.schedule.filter((x) => f.shows(x) || (x.id === 'due' && dating)).map((x) => shown(x, fixed(x)))
   // The desktop column's order: details, labels, then where the task is.
   const details = f.details.filter(f.shows).map((x) => shown(x, fixed(x)))
@@ -143,6 +143,7 @@ function Body({ m, task, viewer, readOnly, locked, root, facts: props, nav, onBa
           <div className="min-w-0 space-y-4" data-task-rest>
             <FieldsGroup task={task} readOnly={locked} />
             <Subtasks task={task} items={m.children} progress={m.progress} readOnly={locked} boxed onToggle={m.toggle} onOpen={onOpen} />
+            <RecurringScheduleSlot task={task} readOnly={locked} />
             <AttachmentsRow taskId={task.id} userId={userId} role={roleOf(task.project_id, m.memberships ?? new Map())} dropTarget={root} />
             <ConversationTabs task={task} userId={userId} readOnly={readOnly} onOpen={onOpen} composerHost={footer} page />
             {/* Above the conversation's sticky tab bar (z 5), which would otherwise paint over the open composer. */}

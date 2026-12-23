@@ -765,10 +765,10 @@ Board cards, the compact rows of Plan and the calendar's day lists, and the rows
 - **THEN** each row has the same column, line and chips as in Today, with the decision controls after it
 
 ### Requirement: List reflow
-When a local action changes which rows a visible list shows or where they sit (completion, reschedule, drag and drop, a bulk action, Undo, a drop on the sidebar), the list SHALL animate rows that stay to their new places and fade in rows that arrive, within the moment duration, using the browser's view transition and no library. The list SHALL animate at most a bounded number of rows (the rows on screen, never more than 40); a change that affects more rows, a change that arrives from sync or another device, a change while a text field in the list has focus, and every change under reduced motion SHALL apply instantly with no transition. In a browser without view transitions the list SHALL update instantly and work the same. A transition SHALL never delay the write it accompanies, and a new change during a running transition SHALL cut the running one short rather than wait.
+When a local action changes which rows a visible list shows or where they sit (completion, reschedule, drag and drop, a bulk action, Undo, a drop on the sidebar), the list SHALL animate rows that stay to their new places and fade in rows that arrive, within the moment duration, using the browser's view transition and no library. The list SHALL animate at most a bounded number of rows (the rows on screen, never more than 40); a change that affects more rows, a change that arrives from sync or another device, a change while a text field in the list has focus or a tabbed task date editor is open, and every change under reduced motion SHALL apply instantly with no transition. In a browser without view transitions the list SHALL update instantly and work the same. A transition SHALL never delay the write it accompanies, and a new change during a running transition SHALL cut the running one short rather than wait.
 
 #### Scenario: Reschedule in Today
-- **WHEN** the user presses the schedule key on a task in Today and picks Tomorrow
+- **WHEN** the user presses the schedule key on a task in Today and picks Tomorrow outside the tabbed date editor
 - **THEN** the task's row fades out, the rows below slide up to close the gap, and the Today count changes at the same moment
 
 #### Scenario: Drag to another section
@@ -790,6 +790,10 @@ When a local action changes which rows a visible list shows or where they sit (c
 #### Scenario: Typing is never interrupted
 - **WHEN** the user is editing a title in place and a drag elsewhere in the list drops
 - **THEN** the list updates instantly and the title field keeps focus and its caret
+
+#### Scenario: Switch date tabs on blur
+- **WHEN** an execution date is erased and Start is clicked while a task list is mounted
+- **THEN** the edit applies immediately with existing offline writes and normal sync, without task snapshots over the panel, and Start opens on the first click
 
 ### Requirement: Words for tasks that are late
 The web app, the Daily check, the Today display, the weekly review and the digest SHALL NOT use the word "overdue" or its translations for the user's tasks. A group of tasks whose day has passed SHALL be called "Earlier"; a count of them "n from earlier"; a sentence about them "still open from earlier". Measurements keep their words: Statistics' "completed late" and "slipped", and the deadline countdown's "nd over". On Today grouped by deadline, the group of the day's tasks whose deadline has passed SHALL be called "Deadline passed", because Earlier is already Today's first group (OpenSpec `builtin-view-options` "What each view keeps"); every other deadline grouping calls it Earlier. The filter query keyword `overdue` and the REST API are unchanged. The one exception is the project health word Overdue (statistics "Project health"): it names the state of a project on All projects, not a group or count of the user's tasks. The words SHALL be translated in every interface language and checked by the translation check.
@@ -1424,3 +1428,14 @@ A task whose row shows no origin (it has none, or an import without a URL) and t
 #### Scenario: The columns line up
 - **WHEN** the only task of a project list with something at its row's end has a link attachment and no origin
 - **THEN** every row of the list keeps the trailing group's width, so the date column ends at the same place on every row
+
+### Requirement: Project scheduling range
+The project schedule editor SHALL expose independent start, execution and deadline controls, repeat, reminders and estimate. Two calendar picks SHALL set the start and deadline together without changing execution, using existing offline operations and field-level sync. Project rows SHALL display the interval when both endpoints exist.
+
+#### Scenario: Set a window
+- **WHEN** two valid days are chosen
+- **THEN** a single undoable edit sets both endpoints and preserves any execution time
+
+#### Scenario: Cancel a range
+- **WHEN** the editor closes after one pick
+- **THEN** no date changes

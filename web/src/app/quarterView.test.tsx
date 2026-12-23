@@ -48,7 +48,7 @@ describe('quarter route', () => {
     expect(SHORTCUTS.find((s) => s.id === 'go.quarter')!.keys).toEqual(['g q'])
     const r = await render(<Routed />)
     await waitFor(() => readCalendarMode() === 'quarter', 'the remembered mode')
-    expect(parseRoute('/calendar')).toEqual({ view: 'quarter' })
+    expect(parseRoute('/calendar')).toEqual({ view: 'month' })
     await r.unmount()
   })
 })

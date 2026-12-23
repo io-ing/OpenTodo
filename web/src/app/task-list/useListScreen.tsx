@@ -59,6 +59,7 @@ import { useListBindings } from './useListBindings'
 import { useListDrag } from './useListDrag'
 import { useDropSelect } from './useDropSelect'
 import { type AddingBelow } from './belowLine'
+import { ProjectDepth } from './ProjectDepth'
 import { useListModel, type ListRoute } from './useListModel'
 import { markPendingDone } from '../../lib/pendingDone'
 import { useListShortcuts, type ListUi } from './useListShortcuts'
@@ -396,6 +397,6 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
     toggleComplete, setPrompt, acceptPrompt, listedTasks, rowActions, edgeOf, boardGroups, queryFilter, cardNotes,
     // The query filter is the Filter menu's Custom… step now (quick-filters D1); kept for the phone screen, which still renders it.
     queryHost: null as ReactNode, own, hiddenDone, showCompleted,
-    displayControl, completedNarrowed, currentProject, currentLabel, currentPlace, phone, room, phoneActions, meta, methodSubtitle, title, agenda, ready, briefing,
+    projectDepth: projectId && (viewMode === 'list' || timeline) ? <ProjectDepth model={m} /> : null, displayControl, completedNarrowed, currentProject, currentLabel, currentPlace, phone, room, phoneActions, meta, methodSubtitle, title, agenda, ready, briefing,
   }
 }

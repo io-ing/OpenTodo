@@ -225,6 +225,9 @@ export function canReflow(affected: number): boolean {
   const start = (document as unknown as { startViewTransition?: StartViewTransition }).startViewTransition
   return typeof start === 'function' && listsMounted > 0 && !prefersReducedMotion() && !noMotion() && affected > 0 && affected <= REFLOW_CAP
     && !textFieldFocused() && document.visibilityState !== 'hidden'
+    // Blur saves before the next tab receives its click. Named row snapshots
+    // would cover the scheduler and intercept that click even after focus left.
+    && !document.querySelector('[data-project-schedule], [data-when-segments]')
 }
 
 /** Names the rows on screen (at most the cap) so the browser moves them; returns the cleanup. */

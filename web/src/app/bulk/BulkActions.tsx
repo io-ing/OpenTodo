@@ -44,6 +44,7 @@ import type { Urgency } from '../../lib/urgency'
 
 // The review of a move or an assignment (bulk-edit D6) renders the assistant's change
 // review; it only opens after such an action, so it loads then (bundle-budget).
+const WindowDialog = lazy(() => import('./WindowDialog'))
 const BulkReview = lazy(() => import('./BulkReview').then((m) => ({ default: m.BulkReview })))
 
 /** Confirm the trash of more than this many ticked tasks (the keyboard's big selection; a menu click stays immediate). */
@@ -106,7 +107,7 @@ const itemKey = (i: PickerItem) => i.key
 const itemLabel = (i: PickerItem) => i.label
 const itemPath = (i: PickerItem) => i.path
 
-interface Data { tasks: Task[]; labels: Label[]; projects: Project[]; sections: Section[]; memberships: Map<string, Membership>; runningTask?: string | null; dayParts?: boolean
+interface Data { hasChildren?: boolean; tasks: Task[]; labels: Label[]; projects: Project[]; sections: Section[]; memberships: Map<string, Membership>; runningTask?: string | null; dayParts?: boolean
   /** Energy levels on (task-energy D3): the Energy submenu. */
   energy?: boolean
   /** Today with a limit (today-closed-list D3): the one task's slot command. */
@@ -292,7 +293,11 @@ export function bulkMenuGroups(ids: readonly string[], d: Data, a: RowMenuItems 
   const openDetails = n === 1 ? a.openDetails : undefined
   const showDetails = n === 1 ? a.showDetails : undefined
   const shown = a.expandedId === ids[0]
+  const parent = n === 1 && d.hasChildren && d.tasks[0]
   const editItems: ActionItem[] = [
+    ...(n > 1 ? [{ kind: 'action' as const, id: 'window', label: t('Date range'), icon: 'calendar-range' as const, onSelect: () => bulkDialog.set({ kind: 'window', ids }) }] : []),
+    ...(parent && parent.start && parent.start !== 'someday' && parent.deadline && canEditTask(parent, d.memberships)
+      ? [{ kind: 'action' as const, id: 'copy-window', label: t('Copy date range to subtasks'), icon: 'calendar-range' as const, onSelect: () => copyWindowToChildren(parent.id) }] : []),
     ...(editTitle ? [{ kind: 'action' as const, id: 'edit-title', label: t('Edit'), icon: 'pencil' as const, shortcut: keysOf('list.edit-inline'), closeBeforeSelect: true, onSelect: () => editTitle(ids[0]) }] : []),
     ...(showDetails ? [{ kind: 'action' as const, id: 'show-details', label: shown ? t('Hide details') : t('Show details'), icon: 'chevron-down' as const, shortcut: keysOf(shown ? 'list.collapse' : 'list.expand'), onSelect: () => showDetails(ids[0]) }] : []),
     ...(openDetails ? [{ kind: 'action' as const, id: 'open-details', label: t('Open details'), icon: 'chevron-right' as const, shortcut: keysOf('list.open'), onSelect: () => openDetails(ids[0]) }] : []),
@@ -392,7 +397,7 @@ function useBulkData(ids: readonly string[]): Data {
   // The one task's items (focus, tracking, slot, Energy, Day part) and the Labels item's
   // reason come from these reads: a menu shown before them grows under the pointer.
   const ready = read?.key === key && labelsLoaded && memberMap !== undefined && prefs !== undefined && review !== undefined
-  return { tasks, labels, projects, sections, memberships, runningTask, dayParts, energy, habits, slot, focus, ready, trackingOff: !onForTasks(of, tasks, 'time-tracking', on('time-tracking')), focusOff: !onForTasks(of, tasks, 'focus', on('focus')) }
+  return { tasks, hasChildren: read?.hasChildren, labels, projects, sections, memberships, runningTask, dayParts, energy, habits, slot, focus, ready, trackingOff: !onForTasks(of, tasks, 'time-tracking', on('time-tracking')), focusOff: !onForTasks(of, tasks, 'focus', on('focus')) }
 }
 
 /**
@@ -457,14 +462,19 @@ export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClass
  * or the date for "Pick a date…". Held here and rendered by the Shell's host, not
  * by the menu, because a row's menu unmounts as it closes (issue 839).
  */
-type BulkDialog = { kind: 'review'; title: string; plan: ReviewPlan } | { kind: 'date'; ids: readonly string[] }
+type BulkDialog = { kind: 'window'; ids: readonly string[]; parentId?: string } | { kind: 'review'; title: string; plan: ReviewPlan } | { kind: 'date'; ids: readonly string[] }
 const bulkDialog = createStore<BulkDialog | null>('bulkDialog', null)
+
+export function copyWindowToChildren(parentId: string) {
+  bulkDialog.set({ kind: 'window', ids: [], parentId })
+}
 
 /** Renders the menu's follow-up dialog when one is asked. Mounted once by the Shell. */
 export function BulkDialogHost() {
   const d = bulkDialog.use()
   const close = () => bulkDialog.set(null)
   if (!d) return null
+  if (d.kind === 'window') return <Suspense fallback={null}><WindowDialog ids={d.ids} parentId={d.parentId} onClose={close} /></Suspense>
   if (d.kind === 'review') return <Suspense fallback={null}><BulkReview title={d.title} plan={d.plan} onClose={close} /></Suspense>
   return <DateForTasksDialog key={d.ids.join()} ids={d.ids} onClose={close} onPick={(iso) => { void runBulk(d.ids, { kind: 'due', pick: iso }) }} />
 }

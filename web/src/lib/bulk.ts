@@ -350,5 +350,8 @@ export function commonSharedProject(tasks: readonly Task[], memberships: Map<str
  */
 export function useTickedTasks(ids: readonly string[], key: string) {
   // `key` is the selection's identity (the ids joined).
-  return useLiveQuery(() => readTicked(ids).then((r) => ({ key, tasks: r.tasks })), [key])
+  return useLiveQuery(() => readTicked(ids).then((r) => ({
+    key, tasks: r.tasks,
+    hasChildren: ids.length === 1 && r.all.some(t => t.parent_id === ids[0] && !t.completed_at && !t.series_id),
+  })), [key])
 }

@@ -26,7 +26,7 @@ import { useBulkList } from '../bulk/useBulkList'
 import { useWithMethod } from '../help/MethodLink'
 import { LabelPickerDialog } from '../LabelPicker'
 import { openFromRow } from '../sidePanel'
-import { openTaskPage } from '../taskTrail'
+import { openRowDetails } from '../panel'
 import { keysOf } from '../../lib/shortcuts'
 import { navigate } from '../router'
 import { TaskRow } from '../TaskRow'
@@ -176,7 +176,7 @@ function MethodList({ title, label, move, help, groups, empty, summary, countLab
                         blockedBy={blocked.get(task.id)} breadcrumb={g.notes?.get(task.id) ?? null}
                         onToggle={() => act(completeWithUndo(task.id, !task.completed_at))}
                         selectOnClick onOpen={(e, intent) => { setSelected(key); openFromRow(task.id, e, intent) }}
-                        onOpenPage={() => openTaskPage(task.id)}
+                        onOpenPage={() => openRowDetails(task.id)}
                         {...bulk.rowProps(task)} />
                     )
                   })}

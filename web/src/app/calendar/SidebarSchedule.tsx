@@ -49,10 +49,10 @@ export function SidebarSchedule() {
   const [open, setOpenState] = useState(() => readString(OPEN_KEY) === '1')
   const setOpen = (v: boolean) => { setOpenState(v); writeString(OPEN_KEY, v ? '1' : '0') } // device state only
   return (
-    <section aria-label={t('Schedule', { context: 'sidebar' })} className="shrink-0 border-t border-soft px-3 pb-1" data-sidebar-schedule>
+    <section aria-label={t("Today's schedule")} className="shrink-0 border-t border-soft px-3 pb-1" data-sidebar-schedule>
       <div className={`flex items-center justify-between px-2 pt-2 pb-1 ${SIDEBAR_HEADING}`}>
         <button type="button" className="flex min-h-6 items-center gap-1 rounded-chip uppercase hover:text-muted focus-visible:text-muted" onClick={() => setOpen(!open)} aria-expanded={open}>
-          <Icon name="chevron-right" size="xs" className={`transition-transform duration-(--duration-ui) ${open ? 'rotate-90' : ''}`} />{t('Schedule', { context: 'sidebar' })}
+          <Icon name="chevron-right" size="xs" className={`transition-transform duration-(--duration-ui) ${open ? 'rotate-90' : ''}`} />{t("Today's schedule")}
         </button>
       </div>
       {open && <ScheduleBody />}
@@ -82,7 +82,7 @@ function ScheduleBody() {
         : <ul className="space-y-0.5">{shown.map((i) => <li key={i.id}><ScheduleRow item={i} now={now} hue={i.kind === 'task' ? hueOf(i.task) : undefined} subName={i.kind === 'event' ? cal.subMap.get(i.event.subscriptionId)?.name : undefined} zone={zone} cal={cal} /></li>)}</ul>}
       <button type="button" onClick={() => navigate({ view: 'day' })} data-schedule-calendar
         className="flex w-full items-center gap-1 rounded-control px-1 py-0.5 text-start text-meta text-muted hover:bg-hover hover:text-default">
-        <span className="min-w-0 flex-1 truncate">{later > 0 ? t('{n} more today', { n: later }) : t('Open the calendar')}</span>
+        <span className="min-w-0 flex-1 truncate">{later > 0 ? t('{n} more today', { n: later }) : t("Open today's day view")}</span>
         <Icon name="arrow-right" size="xs" />
       </button>
     </div>

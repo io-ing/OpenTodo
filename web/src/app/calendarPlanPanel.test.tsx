@@ -201,9 +201,10 @@ describe('the planning list is remembered', () => {
     const id = await createTask({ title: 'Renew passport' })
     const r = await render(<><Calendar /><PanelHost /></>)
     await openPlanList()
-    // Opening a task from the Calendar takes the slot or the page, not the user's choice about the list.
+    // Closing a task restores the planning list underneath it.
     setPanelTaskId(id)
-    await waitFor(() => planList() === null)
+    await waitFor(() => !!document.querySelector('[data-task-dialog]'))
+    await click(document.querySelector('[data-task-dialog] [data-overlay-close]')!)
     navigate({ view: 'week' })
     await waitFor(() => planList() !== null)
 

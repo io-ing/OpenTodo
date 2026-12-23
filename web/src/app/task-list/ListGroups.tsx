@@ -188,6 +188,7 @@ export function rowRenderer(c: RowContext): RenderRow {
           assignee={r.task.assignee_id && r.task.project_id && c.memberMap.has(r.task.project_id)
             ? (r.task.assignee_id === c.userId ? t('You') : memberName(r.task.assignee_id, c.memberMap) ?? t('Former member')) : null}
           assignedToMe={!!c.userId && r.task.assignee_id === c.userId}
+          projectList={c.view === 'project' && !c.board}
           showProject={c.view !== 'project' && c.view !== 'label' && c.view !== 'inbox' && !r.implied?.project}
           logbook={c.view === 'completed'}
           implied={r.implied}
@@ -676,16 +677,18 @@ function SectionGroup({ g, later, first, last, rowList, project, ...p }: Omit<Gr
         revealed={p.revealed.has(g.key)}
         onReveal={() => p.onReveal(g.key)}
       />
-      {p.addingTo === key && p.editable && (
-        <SectionQuickAdd project={project} sectionId={g.section?.id ?? null} sectionName={g.heading ?? t('No section')} projects={p.projects} labels={p.labels} onClose={() => p.setAddingTo(null)} />
-      )}
-      {/* Named by its section, so a screen reader says which list of how many tasks it entered (accessibility-aa). */}
-      {rowList(renderListRows(g.rows, p.renderRow), { 'aria-label': g.heading ?? t('No section') })}
-      {g.count === 0 && p.revealed.has(g.key) && rowList(
-        renderListRows((p.doneBySection.get(key) ?? []).map((task) => flatRow(task)), p.renderRow),
-        { 'data-revealed-completed': '' },
-      )}
-      {later && <SectionLater g={later} rowList={rowList} renderRow={p.renderRow} onToggle={() => p.toggleCollapsed(later.openKey!)} />}
+      <div className={project && !p.fieldColumns ? 'ps-6 md:ps-10' : 'contents'}>
+        {p.addingTo === key && p.editable && (
+          <SectionQuickAdd project={project} sectionId={g.section?.id ?? null} sectionName={g.heading ?? t('No section')} projects={p.projects} labels={p.labels} onClose={() => p.setAddingTo(null)} />
+        )}
+        {/* Named by its section, so a screen reader says which list of how many tasks it entered (accessibility-aa). */}
+        {rowList(renderListRows(g.rows, p.renderRow), { 'aria-label': g.heading ?? t('No section') })}
+        {!g.sectionCollapsed && g.count === 0 && p.revealed.has(g.key) && rowList(
+          renderListRows((p.doneBySection.get(key) ?? []).map((task) => flatRow(task)), p.renderRow),
+          { 'data-revealed-completed': '' },
+        )}
+        {later && <SectionLater g={later} rowList={rowList} renderRow={p.renderRow} onToggle={() => p.toggleCollapsed(later.openKey!)} />}
+      </div>
     </section>
   )
 }

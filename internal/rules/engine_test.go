@@ -311,8 +311,8 @@ func TestCompletingARecurringTaskAndSubtasks(t *testing.T) {
 	if !opsync.IsNull(s["completed_at"]) || !strings.Contains(string(s["due"]), "2026-10-26") {
 		t.Fatalf("series %s %s", s["completed_at"], s["due"])
 	}
-	if c := h.get("alice", "child"); opsync.IsNull(c["completed_at"]) {
-		t.Fatal("subtask left open")
+	if c := h.get("alice", "child"); !opsync.IsNull(c["completed_at"]) {
+		t.Fatal("parent completion changed its child")
 	}
 }
 

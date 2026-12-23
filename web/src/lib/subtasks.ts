@@ -18,7 +18,7 @@ export function progressOf(task: Pick<Task, 'id'>, tasks: Iterable<Task>): Progr
   let done = 0
   let total = 0
   for (const tk of tasks) {
-    if (tk.parent_id !== task.id || tk.deleted_at) continue
+    if (tk.parent_id !== task.id || tk.deleted_at || tk.series_id) continue
     total++
     if (tk.completed_at) done++
   }
@@ -29,7 +29,7 @@ export function progressOf(task: Pick<Task, 'id'>, tasks: Iterable<Task>): Progr
 export function progressMap(tasks: Iterable<Task>): Map<string, Progress> {
   const out = new Map<string, Progress>()
   for (const task of tasks) {
-    if (!task.parent_id || task.deleted_at) continue
+    if (!task.parent_id || task.deleted_at || task.series_id) continue
     const p = out.get(task.parent_id) ?? { done: 0, total: 0 }
     p.total++
     if (task.completed_at) p.done++
@@ -46,7 +46,7 @@ export function patchProgress(prev: Map<string, Progress>, changes: readonly Tas
   let next: Map<string, Progress> | null = null
   const touched = new Set<string>()
   const count = (task: Task | undefined, n: number) => {
-    if (!task?.parent_id || task.deleted_at) return
+    if (!task?.parent_id || task.deleted_at || task.series_id) return
     next ??= new Map(prev)
     const p = next.get(task.parent_id)
     const v = { done: (p?.done ?? 0) + (task.completed_at ? n : 0), total: (p?.total ?? 0) + n }
@@ -58,7 +58,7 @@ export function patchProgress(prev: Map<string, Progress>, changes: readonly Tas
     const a = c.before
     const b = c.after
     // Only the parent pointer and the done and deleted states count.
-    if (a && b && a.parent_id === b.parent_id && !a.completed_at === !b.completed_at && !a.deleted_at === !b.deleted_at) continue
+    if (a && b && a.parent_id === b.parent_id && a.series_id === b.series_id && !a.completed_at === !b.completed_at && !a.deleted_at === !b.deleted_at) continue
     count(a, -1)
     count(b, 1)
   }
@@ -104,9 +104,9 @@ export async function parentReadyToComplete(taskId: string): Promise<Task | null
 /** The fields the kept rule reads (keep-open-subtasks D2). */
 export interface KeptRow { id: string; parent_id?: string | null; completed_at?: number | null; deleted_at?: number | null }
 
-/** Whether completing a parent leaves its open subtasks open (user_prefs.complete_subtasks "keep"; anything else completes them). */
-export function keepsOpenSubtasks(row: { complete_subtasks?: string } | null | undefined): boolean {
-  return row?.complete_subtasks === 'keep'
+/** Completing a parent always preserves its descendants; legacy preference values are ignored. */
+export function keepsOpenSubtasks(_row: { complete_subtasks?: string } | null | undefined): boolean {
+  return true
 }
 
 /**

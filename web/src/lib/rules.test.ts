@@ -49,11 +49,12 @@ describe('planRule', () => {
     expect((await db.tasks.get(occurrenceId(id, TODAY)))!.completed_at).not.toBeNull()
   })
 
-  it('a completion rule completes open subtasks; a reopen rule leaves an open task alone', async () => {
+  it('a completion rule leaves subtasks unchanged; a reopen rule leaves an open task alone', async () => {
     const p = await createTask({ title: 'Move house' })
     const c = await createSubtask(p, 'Pack')
     const changes = await plan(p, { state: 'complete' })
-    expect(changes.map((x) => x.entityId).sort()).toEqual([p, c].sort())
+    expect(changes.map((x) => x.entityId)).toEqual([p])
+    expect(changes.some((x) => x.entityId === c)).toBe(false)
     expect(await plan(p, { state: 'reopen' })).toEqual([])
   })
 

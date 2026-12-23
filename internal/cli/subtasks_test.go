@@ -261,10 +261,10 @@ func TestSubtaskListNesting(t *testing.T) {
 	if got != want {
 		t.Fatalf("nested list\n got %q\nwant %q\n%s", got, want, out)
 	}
-	// Completing a parent completes its open subtasks by default (keep-open-subtasks D4).
+	// Completing a parent keeps its children open.
 	h.mustRun("done", "hotl")
-	if h.task("cmpr0001")["completed_at"] == nil {
-		t.Fatal("done did not complete the open subtask")
+	if h.task("cmpr0001")["completed_at"] != nil {
+		t.Fatal("done changed the open subtask")
 	}
 	out = h.mustRun("list", "--project", "Travel")
 	if strings.Contains(out, "Compare prices") {

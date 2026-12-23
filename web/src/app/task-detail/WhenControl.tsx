@@ -7,7 +7,7 @@
 import { habitRule } from '../../lib/habits'
 import { raisesKeyboard, touchOnly } from '../../lib/keyboardLikely'
 import { useSeriesRecords } from '../../lib/localData'
-import { Suspense, type KeyboardEvent, type RefObject, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { lazy } from '../../lib/lazy'
 import { dueFromView, localDueOf, logicalToday, quickChoices, weekday } from '../../lib/dates'
 
@@ -16,7 +16,11 @@ import { ruleWords } from '../../lib/recurrenceWords'
 import type { WhenSegmentId } from '../../lib/facets'
 import type { Task } from '../../lib/types'
 import { Button, Icon, type IconName, SegmentedControl, Switch } from '../../ui'
-import { DatePicker } from '../datetime/DatePicker'
+import { ordinal, renewalInterval } from './renewalInterval'
+import { editRedirected } from '../../lib/ops'
+import { SavedRepeatDates } from './RepeatDates'
+import { RangeCalendar } from './RangeCalendar'
+import { DatePicker, type DatePickerProps } from '../datetime/DatePicker'
 import { TimeField } from '../datetime/TimeField'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { RecurrenceField } from '../RecurrenceField'
@@ -35,9 +39,10 @@ import { useTimeSectors } from '../../lib/sectorPrefs'
 import { SectorChoice } from './SectorChoice'
 import { inlineKey } from '../../lib/direction'
 // The habit section loads with the first habit (habits-home): none of it is on the first load.
+const RenewalDates = lazy(() => import('./RenewalDates'))
 const HabitSection = lazy(() => import('../habits/HabitSection').then((m) => ({ default: m.HabitSection })))
 
-export type WhenSegment = 'due' | 'start' | 'sector' | 'deadline' | 'repeat' | 'reminders'
+export type WhenSegment = WhenSegmentId
 
 const FOCUSABLE = 'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -54,7 +59,8 @@ function Segment({ id, icon, label, bare = false, children }: { id: WhenSegment;
 /** The segments of the When popover, in order (task-panel-facets D3); the part of the day lives in Do on. */
 export const WHEN_SEGMENTS: { id: WhenSegmentId; icon: IconName; label: () => string }[] = [
   { id: 'due', icon: 'calendar-days', label: () => t('Do on') },
-  { id: 'start', icon: 'calendar-range', label: () => t('Start') },
+  { id: 'range', icon: 'calendar-range', label: () => t('Date range') },
+  { id: 'start', icon: 'calendar-range', label: () => t('Start date') },
   // Shown while time sectors are on or the task has a sector (time-sectors D6).
   { id: 'sector', icon: 'calendar-range', label: () => t('Sector') },
   { id: 'deadline', icon: 'hourglass', label: () => t('Deadline') },
@@ -196,6 +202,25 @@ function YourTime({ due, viewer }: { due: Task['due']; viewer: string }) {
   return <span className="text-meta tabular-nums text-faint" data-your-time>{t('{time}{day} your time', { time: dt.formatTime(local.time), day })}</span>
 }
 
+// Blur commits before the next tab opens. Keep the submitted value visible
+// until the live query catches up, including an explicit null when clearing.
+function TaskDatePicker({ value, save, saveTimed, ...props }: Omit<DatePickerProps, 'onChange' | 'onChangeTimed'> & {
+  save: (date: string | null, restore: () => void) => Promise<unknown>
+  saveTimed?: (date: string, time: string, restore: () => void) => Promise<unknown>
+}) {
+  const [pending, setPending] = useState<{ date: string | null } | null>(null)
+  useResetOnChange([value], () => setPending(null))
+  function submit(date: string | null, write: (restore: () => void) => Promise<unknown>) {
+    const next = { date }
+    setPending(next)
+    const restore = () => setPending(current => current === next ? null : current)
+    act(write(restore).catch(error => { restore(); throw error }))
+  }
+  return <DatePicker {...props} fieldFirst value={pending ? pending.date : value}
+    onChange={date => submit(date, restore => save(date, restore))}
+    onChangeTimed={saveTimed && ((date, time) => submit(date, restore => saveTimed(date, time, restore)))} />
+}
+
 /**
  * The Do on segment (when-picker D1–D5): the date field, whose placeholder is an
  * example and which takes a date with a time ("tomorrow 3pm"), the quick choices on
@@ -208,18 +233,18 @@ function DoOn({ task, readOnly }: { task: Task; readOnly: boolean }) {
   // a floating one in the viewer's.
   const zone = task.due?.tz ?? viewer
   const view = localDueOf(task.due, zone)
-  const setDate = (date: string | null) => act(setDueWithUndo(task.id, dueFromView(task.due, date ? { date, ...(view?.time ? { time: view.time } : {}) } : null, zone)))
+  const setDate = (date: string | null, restore: () => void) => setDueWithUndo(task.id, dueFromView(task.due, date ? { date, ...(view?.time ? { time: view.time } : {}) } : null, zone), restore)
   return (
     <div className="space-y-3">
-      <DatePicker compact label={t('Due date')} value={view?.date ?? null} choices={quickChoices('due')} emptyText={t('tomorrow 3pm, next fri')}
-        onChange={setDate} onChangeTimed={(date, time) => act(doOnWithUndo(task.id, { date, time }, zone))} />
+      <TaskDatePicker key={task.id} compact label={t('Due date')} value={view?.date ?? null} choices={quickChoices('due')} emptyText={t('tomorrow 3pm, next fri')}
+        save={setDate} saveTimed={(date, time, restore) => doOnWithUndo(task.id, { date, time }, zone, restore)} />
       <TimeOfDay task={task} readOnly={readOnly} zone={zone} viewer={viewer} />
     </div>
   )
 }
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
-const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`
+
 
 /**
  * The Repeat segment (task-panel-polish D4): the rule in words, then presets built
@@ -232,20 +257,23 @@ function RepeatPresets({ task, onOpen }: { task: Task; onOpen?: (id: string) => 
   const base = localDueOf(task.due, zone)?.date ?? logicalToday()
   const day = Number(base.slice(8))
   const wd = new Date(Number(base.slice(0, 4)), Number(base.slice(5, 7)) - 1, day).getDay()
+  const interval = task.completed_at || task.series_id || editRedirected(task.id) ? null : renewalInterval(task)
   const presets = [
     { id: 'daily', label: t('Every day'), rule: 'every day' },
     { id: 'weekdays', label: t('Every weekday'), rule: 'every weekday' },
     { id: 'weekly', label: t('Every week on {weekday}', { weekday: weekday(base) }), rule: `every ${WEEKDAYS[wd]}` },
     { id: 'monthly', label: t('Every month on day {day}', { day }), rule: `every ${ordinal(day)}` },
     { id: 'yearly', label: t('Every year on {date}', { date: dt.formatDate(base, 'compact') }), rule: 'every year' },
-  ].map((p) => ({ ...p, canonical: (() => { const r = parseRule(p.rule); return r.ok ? r.canonical : p.rule })() }))
+  ].filter(p => interval === null || (p.id !== 'monthly' && p.id !== 'yearly')).map((p) => ({ ...p, canonical: (() => { const r = parseRule(p.rule); return r.ok ? r.canonical : p.rule })() }))
   const current = presets.find((p) => p.canonical === task.recurrence)?.id ?? null
   const [custom, setCustom] = useState(false)
   useResetOnChange([task.id], () => setCustom(false))
-  const showCustom = custom || (!!task.recurrence && !current)
+  const showCustom = custom || (interval === null && !!task.recurrence && !current)
   return (
     <div className="space-y-3">
       {task.recurrence && <p className="text-body text-default" data-rule-words>{ruleWords(task.recurrence)}</p>}
+      {current && !showCustom && interval === null && <SavedRepeatDates task={task} />}
+      {interval !== null && !custom && <Suspense fallback={null}><RenewalDates key={task.id + task.recurrence + task.due?.date} task={task} interval={interval} /></Suspense>}
       <div role="radiogroup" aria-label={t('Repeat')} className="flex flex-col gap-1" data-repeat-presets>
         {presets.map((p) => (
           <button key={p.id} type="button" role="radio" aria-checked={current === p.id} data-preset={p.id}
@@ -294,7 +322,7 @@ export function WhenControl({ task, readOnly = false, focus = 'due', segment, on
 
   // Focus the first control of the segment the chip asked for (and of each segment switched to).
   const shownFocus = segment ?? focus
-  useEffect(() => {
+  useLayoutEffect(() => {
     const seg = root.current?.querySelector<HTMLElement>(`[data-when-segment="${shownFocus}"]`)
     // A text field first (the date), else the segment's first control (a switch, Add reminder).
     const first = seg?.querySelector<HTMLElement>('input:not([disabled])') ?? seg?.querySelector<HTMLElement>(FOCUSABLE)
@@ -309,6 +337,7 @@ export function WhenControl({ task, readOnly = false, focus = 'due', segment, on
 
   return (
     <div ref={root} data-when-control data-when-shown={segment} className="space-y-3">
+      {segment === 'range' && !readOnly && <RangeCalendar task={task} />}
       {shows('due') && (
         <Segment id="due" icon="calendar-days" label={t('Do on')} bare={!!segment}>
           <DoOn task={task} readOnly={readOnly} />
@@ -316,12 +345,11 @@ export function WhenControl({ task, readOnly = false, focus = 'due', segment, on
       )}
 
       {shows('start') && <Segment id="start" icon="calendar-range" label={t('Start')} bare={!!segment}>
-        {!task.start && <p className="mb-2 text-meta text-muted" data-start-empty>{t('No start date')}</p>}
-        <DatePicker label={t('Start date')} value={task.start && task.start !== 'someday' ? task.start : null} choices={quickChoices('start')}
+        <TaskDatePicker key={task.id} label={t('Start date')} value={task.start && task.start !== 'someday' ? task.start : null} choices={quickChoices('start')}
           chosen={task.start === 'someday' ? 'someday' : undefined} emptyText={t('No start date')}
           validate={(iso) => (local && iso > local.date ? t('The start must be on or before the due date.') : null)}
           onChoice={(c) => { if (c.date === 'someday') act(parkWithUndo(task.id)) }}
-          onChange={(start) => act(calendarEditUndoable(task.id, { start: start ?? null }))} />
+          save={start => calendarEditUndoable(task.id, { start })} />
         {task.due && <MultiDaySwitch task={task} readOnly={readOnly} root={root} />}
       </Segment>}
 
@@ -330,8 +358,8 @@ export function WhenControl({ task, readOnly = false, focus = 'due', segment, on
       </Segment>}
 
       {shows('deadline') && <Segment id="deadline" icon="hourglass" label={t('Deadline')} bare={!!segment}>
-        <DatePicker label={t('Deadline')} value={task.deadline ?? null} choices={quickChoices('deadline')} emptyText={t('No deadline')}
-          onChange={(deadline) => act(deadlineWithUndo(task.id, deadline))} />
+        <TaskDatePicker key={task.id} label={t('Deadline')} value={task.deadline ?? null} choices={quickChoices('deadline')} emptyText={t('No deadline')}
+          save={deadline => deadlineWithUndo(task.id, deadline)} />
       </Segment>}
 
       {shows('repeat') && <Segment id="repeat" icon="repeat" label={t('Repeat')} bare={!!segment}>

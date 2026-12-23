@@ -48,7 +48,7 @@ export function ProjectDisplayLead({ mode, onChoose, columns }: {
     <>
       <DisplayChoice label={t('Project layout')} items={LAYOUTS} value={mode} labels={LAYOUT_LABEL} icons={LAYOUT_ICON} attr="layout" onChange={onChoose} />
       {mode === 'timeline' && (
-        <DisplayChoice label={t('Timeline zoom')} items={ZOOMS} value={zoom} labels={{ day: t('Days'), week: t('Weeks') }} icons={ZOOM_ICON} attr="zoom" onChange={setTimelineZoom} />
+        <DisplayChoice label={t('Timeline zoom')} items={ZOOMS} value={zoom} labels={{ fit: t('Fit'), day: t('Days'), week: t('Weeks') }} icons={ZOOM_ICON} attr="zoom" onChange={setTimelineZoom} />
       )}
       {columns && <div data-columns-toggle><Switch checked={columns.on} onChange={columns.onToggle} label={t('Columns')} /></div>}
     </>
@@ -58,8 +58,8 @@ export function ProjectDisplayLead({ mode, onChoose, columns }: {
 export function LayoutTrigger({ mode }: { mode: ProjectViewMode }) {
   return <><span className="sr-only">{t('Display options')} </span>{LAYOUT_LABEL[mode]}<Icon name="chevron-down" size="sm" /></>
 }
-const ZOOMS = ['day', 'week'] as const
-const ZOOM_ICON: Record<Zoom, IconName> = { day: 'calendar-days', week: 'calendar-range' }
+const ZOOMS = ['fit', 'day', 'week'] as const
+const ZOOM_ICON: Record<Zoom, IconName> = { fit: 'calendar-range', day: 'calendar-days', week: 'calendar-range' }
 
 /**
  * Page actions (ux-overhaul, task-list-presentation): the header row holds them, so

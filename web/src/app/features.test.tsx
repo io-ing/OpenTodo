@@ -77,8 +77,9 @@ describe('featureOn', () => {
 
   it('classifies every route: gated by one feature, or always on', () => {
     // A new route must be added to ROUTE_FEATURES or to this list on purpose.
+    // The combined timeline is a project overview, available like individual project timelines.
     const alwaysOn = ['inbox', 'today', 'upcoming', 'someday', 'anytime', 'completed', 'assigned', 'project', 'task', 'label', 'labels',
-      'projects', 'filter', 'views', 'view', 'settings', 'theme-editor', 'import', 'triage', 'trash', 'feed', 'workspace-activity', 'ask', 'display',
+      'projects', 'timeline', 'filter', 'views', 'view', 'settings', 'theme-editor', 'import', 'triage', 'trash', 'feed', 'workspace-activity', 'ask', 'display',
       'waiting', 'invite', 'project-invite', 'workspace-invite', 'reset', 'confirm-email', 'forgot', 'verify', 'public', 'share', 'help']
     expect([...Object.keys(ROUTE_FEATURES), ...alwaysOn].sort()).toEqual(Object.keys(ROUTE_SCREENS).sort())
     // Routes that share a guide screen share a feature (Day to Plan, Locations and a place).

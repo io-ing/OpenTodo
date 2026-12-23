@@ -17,7 +17,7 @@ import { sectorLabel } from './sectorNames'
 export type FacetId = 'where' | 'when' | 'how' | 'who'
 
 /** The When popover's segments a part opens on. */
-export type WhenSegmentId = 'due' | 'start' | 'sector' | 'deadline' | 'repeat' | 'reminders'
+export type WhenSegmentId = 'range' | 'due' | 'start' | 'sector' | 'deadline' | 'repeat' | 'reminders'
 
 export type PartTone = 'overdue' | 'today' | 'soon' | 'later' | 'warning'
 
@@ -129,7 +129,7 @@ export function facetsOf(task: Task, ctx: FacetContext): Facets {
   } else if (revealed.has('deadline')) when.push({ id: 'deadline', text: t('Deadline'), segment: 'deadline', empty: true })
   if (task.start === 'someday') when.push({ id: 'when', text: t('Someday'), segment: 'start' })
   else if (task.start && !span) when.push({ id: 'when', text: task.start > today ? t('from {date}', { date: date(task.start) }) : t('since {date}', { date: date(task.start) }), segment: 'start' })
-  else if (revealed.has('when')) when.push({ id: 'when', text: t('Start'), segment: 'start', empty: true })
+  else if (revealed.has('when')) when.push({ id: 'when', text: t('Start date'), segment: 'start', empty: true })
   if (ctx.reminders > 0) when.push({ id: 'reminders', text: t('{reminders, plural, one {# reminder} other {# reminders}}', { reminders: ctx.reminders }), segment: 'reminders' })
   else if (revealed.has('reminders')) when.push({ id: 'reminders', text: t('Reminder'), segment: 'reminders', empty: true })
   // Nothing set: one part that reads so, and opens Do on.

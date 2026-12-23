@@ -126,7 +126,10 @@ describe('the Completed column on a project board', () => {
     const series = (await db.tasks.get(water))!
     expect(series.completed_at ?? null).toBeNull()
     expect(series.section_id).toBe(doing)
-    await waitFor(() => strip(r.container)?.getAttribute('aria-label') === 'Completed, 3 completed tasks, folded', 'the occurrence in the column')
+    expect(await db.tasks.filter((t) => t.series_id === water).count()).toBe(1)
+    await click(strip(r.container)!)
+    await waitFor(() => titlesIn(column(r.container)).length > 0)
+    expect(titlesIn(column(r.container))).toEqual(['Get quotes', 'Order tiles'])
     await r.unmount()
   })
 

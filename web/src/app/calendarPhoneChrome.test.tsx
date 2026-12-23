@@ -55,7 +55,7 @@ describe('the calendar on a phone', () => {
     phone()
     const r = await render(<CalendarView mode="week" date="2026-10-14" />)
     const row = r.container.querySelector('[data-page-header] [data-page-actions]')!
-    expect(names(row)).toEqual(['Previous week', 'Today', 'Next week', 'Calendar range Week'])
+    expect(names(row)).toEqual(['Previous week', 'Today', 'Next week', 'Calendar range Week', 'All projects timeline'])
     expect(row.querySelector('[role="group"][aria-label="Calendar range"]')).toBeNull()
 
     const view = row.querySelector<HTMLElement>('[data-calendar-range]')!
@@ -77,7 +77,7 @@ describe('the calendar on a phone', () => {
     phone()
     const r = await render(<MonthView date="2026-11-18" />)
     const row = r.container.querySelector('[data-page-header] [data-page-actions]')!
-    expect(names(row)).toEqual(['Previous month', 'Today', 'Next month', 'Calendar range Month'])
+    expect(names(row)).toEqual(['Previous month', 'Today', 'Next month', 'Calendar range Month', 'All projects timeline'])
     await click(row.querySelector('button[aria-label="Next month"]')!)
     expect(location.pathname).toBe('/month/2026-12-18')
     await click([...row.querySelectorAll('button')].find((b) => b.textContent === 'Today')!)

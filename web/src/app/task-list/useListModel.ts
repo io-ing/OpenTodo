@@ -169,6 +169,13 @@ function dateShownOf(rows: readonly ListGroup['rows'][number][], timeColumn: boo
   }
 }
 
+// The timeline draws records on their series row. Lists and boards also need
+// outstanding records as actionable rows, even after the series advances.
+function projectRows(rows: Task[], timeline: boolean) {
+  const hidden = (t: Task) => t.series_id && (timeline || t.completed_at || t.skipped)
+  return rows.some(hidden) ? rows.filter((t) => !hidden(t)) : rows
+}
+
 export function useListModel(route: ListRoute, userId?: string) {
   const allFieldDefs = useFieldDefs()
   const fieldPlacement = useFieldPlacement()
@@ -251,11 +258,17 @@ export function useListModel(route: ListRoute, userId?: string) {
   }, [duration, filterKey, queryTest])
   // A task scheduled while the Inbox is on screen keeps its row until the user leaves (inbox-scheduled-held D2).
   const inbox = route.view === 'inbox'
+  const layout = useProjectLayout(projectId, sectionHome)
+  const { board, sections, liveSections, collapsedSections } = layout
+  const showCompletedPref = useShowCompletedPref(projectId)
+  const reusable = !!projectId && isReusable(projectMap.get(projectId))
+  const completeTree = !!projectId && !board && !reusable && (layout.timeline || showCompletedPref)
   const listed = useInboxHeld(inbox, viewTasks, allTasks, taskMap)
   const tasks = useMemo(() => {
-    const own = todayHabits ? listed.filter((x) => !x.habit) : listed
+    const source = completeTree ? allTasks.filter((x) => x.project_id === projectId && !x.deleted_at) : listed
+    const own = todayHabits ? source.filter((x) => !x.habit) : projectId && !reusable ? projectRows(source, layout.timeline) : source
     return keep ? own.filter(keep) : own
-  }, [listed, keep, todayHabits])
+  }, [listed, keep, todayHabits, completeTree, allTasks, projectId, layout.timeline, reusable])
 
   // Completed renders a page of the logbook at a time; a new route starts again.
   const [logbookLimit, setLogbookLimit] = useState(LOGBOOK_PAGE)
@@ -267,9 +280,7 @@ export function useListModel(route: ListRoute, userId?: string) {
     ? logbookGroups(filterCompleted(tasks, completedDisplay, completedQuery), logbookLimit, completedDisplay.groupBy) : null),
   [route.view, tasks, logbookLimit, completedDisplay, completedQuery])
 
-  const { collapsed, toggleCollapsed } = useCollapsedRows()
-  const layout = useProjectLayout(projectId, sectionHome)
-  const { board, sections, liveSections, collapsedSections } = layout
+  const { collapsed, toggleCollapsed, updateCollapsed } = useCollapsedRows(layout.timeline)
 
   // Project lists keep deferred and parked tasks apart from the active ones, each with its
   // subtasks (subtasks-follow-later): in a folded Later inside their own section when the list
@@ -278,19 +289,18 @@ export function useListModel(route: ListRoute, userId?: string) {
   // The split, the tree and the section buckets follow the rows a write changed (incremental-list-updates D2).
   const partsOf = useRef(new Derived<TreeParts, [boolean, boolean, string, string | null, Section[], boolean]>(treeParts,
     (prev, changes, tasks) => patchTreeParts(prev, changes, (id) => taskHasChildren(tasks, id)))).current
-  const { split, tree, buckets } = partsOf.get(tasks, treeView, board, today, sectionHome, sections, inbox)
+  const { split, tree, buckets } = partsOf.get(tasks, treeView, board, today, sectionHome, sections, inbox || layout.timeline || completeTree)
   const laterTasks = split?.later ?? NO_TASKS
   // Sections with only completed tasks keep a header with "n completed" and Show
   // (task-list-presentation "Empty groups").
   const doneOf = useRef(new Derived<Map<string, Task[]>, [string | null, Map<string, Section>]>(completedBySection, patchCompletedBySection)).current
-  const doneBySection = doneOf.get(allTasks, projectId, layout.sectionMap)
-  // With "Show completed tasks" on (project-completed-section), the list layout
-  // keeps them in one Completed group at the end, newest first, closed by default.
-  const showCompletedPref = useShowCompletedPref(projectId)
+  const recordedDone = doneOf.get(allTasks, projectId, layout.sectionMap)
+  const doneBySection = useMemo(() => reusable ? recordedDone : new Map([...recordedDone].map(([key, rows]) => [key, rows.filter((task) => !task.series_id)])), [recordedDone, reusable])
+  // Ordinary project lists keep completed structural tasks in the tree; other layouts
+  // keep them in one Completed group at the end, newest first, closed by default.
   // A reusable list always ends with its ticked items, under Completed, on every device (reusable-lists D7, reusable-completed D1).
-  const reusable = !!projectId && isReusable(projectMap.get(projectId))
   const showCompleted = !!projectId && (showCompletedPref || reusable) && !board && !layout.timeline
-  const completedTasks = useMemo(() => (showCompleted ? completedNewestFirst(doneBySection) : NO_TASKS), [showCompleted, doneBySection])
+  const completedTasks = useMemo(() => (showCompleted && !completeTree ? completedNewestFirst(doneBySection) : NO_TASKS), [showCompleted, completeTree, doneBySection])
   // The board shows them in a Completed column at its end (board-completed-column), not in a reusable list.
   const boardDone = useMemo(() => (board && !!projectId && showCompletedPref && !reusable ? completedNewestFirst(doneBySection) : null), [board, projectId, showCompletedPref, reusable, doneBySection])
   // A desk's board can show its requests by status instead of by section, on this device (desk-forms D2).
@@ -367,7 +377,7 @@ export function useListModel(route: ListRoute, userId?: string) {
   const keptGroups = useRef<ListGroup[] | null>(null)
   const groups = useMemo<ListGroup[]>(() => (keptGroups.current = keepGroups(keptGroups.current, listGroups({
     view: route.view, tasks, laterTasks, projectId, timeline: layout.timeline, tree, subProjects, today, resolved: dt.resolved, collapsed, blocked: held, taskMap,
-    projects, projectMap, fields: sortFields, fieldPlacement, score, board, columns, buckets, sectionCount: liveSections.length, collapsedSections, logbook, display, labels, manualOrder, dayParts, closedList, doneToday, focus,
+    projects, projectMap, fields: sortFields, fieldPlacement, score, board, columns, buckets, sectionCount: liveSections.length, collapsedSections: layout.timeline ? [] : collapsedSections, logbook, display, labels, manualOrder, dayParts, closedList, doneToday, focus,
     upcomingToday, todayDisplay, todayContextFilter, subProjectList: sub.list,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- zone: a zone change re-groups zoned dues (absolute-datetimes)
   }))), [dt.resolved, fieldPlacement, tree, subProjects, tasks, laterTasks, projectId, layout.timeline, route.view, today, zone, collapsed, held, taskMap, projects, projectMap, score, board, columns, buckets, liveSections, collapsedSections, logbook, display, labels, manualOrder, dayParts, closedList, doneToday, focus, upcomingToday, todayDisplay, todayContextFilter, sub.list])
@@ -409,7 +419,7 @@ export function useListModel(route: ListRoute, userId?: string) {
     // The Inbox is the person's own: its sections are always theirs to change (inbox-sections D2).
     sectionHome, sectionsEditable: route.view === 'inbox' || (!!projectId && canEditTasks(roleOf(projectId, memberMap))),
     allTasks, taskMap, progress, blocked, flow, habits, ...filter, logbook, logbookLimit, setLogbookLimit, completedDisplay, completedQuery, setCompletedQuery,
-    collapsed, toggleCollapsed, ...layout, tree, columns, groups: projectedGroups, rows, ownRows, siblingPos, timeColumn, slotsOff, doneBySection,
+    timelineTasks: tasks, collapsed, toggleCollapsed, updateCollapsed, laterTasks, buckets, ...layout, tree, columns, groups: projectedGroups, rows, ownRows, siblingPos, timeColumn, slotsOff, doneBySection,
     showCompleted, completedTasks, completedOpen, display, displayScope, listDisplay, urgency, nested, dayParts, closed, upcomingToday, upcomingThrough,
     queryFilter: queryKey ? queryFilter : null,
     /** Habits is on and this is Today (habits-home D3): the strip lists its habits. */

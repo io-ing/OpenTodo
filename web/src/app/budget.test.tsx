@@ -3,6 +3,7 @@
 // budget", app-shell "Three columns, three scrollers"): measurable limits every
 // screen change must stay inside. Two of them are checked here over seeded
 // fixtures; the last one (primary sidebar items) arrives with task 4.1.
+import { setTaskOpen } from '../lib/userPrefs'
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
@@ -254,7 +255,8 @@ describe('chrome above the first task', () => {
 })
 
 describe('visible properties', () => {
-  it('an empty task page shows at most seven facts, each with a value, in at most four groups of at most six rows, and one Add menu', async () => {
+  it('an empty task page includes schedule controls in its seven facts, in at most four groups of at most six rows, and one Add menu', async () => {
+    await setTaskOpen('page')
     // A project's list: the Inbox keeps its task beside the list from 1024 px instead (inbox-split).
     const pid = await createProject({ name: 'Home' })
     await createTask({ title: 'Blank', project_id: pid })
@@ -270,8 +272,8 @@ describe('visible properties', () => {
     // eleven unset actions ("Set a deadline", "Add a place") passed it (task-facts-set-only).
     const rows = [...document.querySelectorAll('[data-task-page] [data-fact]')]
     expect(rows.length, rows.map((e) => e.textContent).join(' | ')).toBeLessThanOrEqual(MAX_EMPTY_TASK_ITEMS)
-    // An unset fact is an item of the one Add menu, not a row.
-    expect(document.querySelectorAll('[data-task-page] [data-fact] [data-part].text-faint')).toHaveLength(0)
+    // Only schedule controls stay visible when unset.
+    expect(document.querySelectorAll('[data-task-page] [data-fact-group]:not([data-fact-group="schedule"]) [data-fact] [data-part].text-faint')).toHaveLength(0)
     expect(document.querySelectorAll('[data-task-page] [data-add-property]')).toHaveLength(1)
     await r.unmount()
   })
@@ -352,7 +354,7 @@ describe('on a phone (390 px)', () => {
     }
   })
 
-  it('Today, the Inbox and a project show nothing between the bar and the quick add', async () => {
+  it('only a project adds direct layout navigation before the quick add', async () => {
     const { project } = await seed()
     for (const route of [{ view: 'inbox' } as const, { view: 'today' } as const, { view: 'project', id: project } as const]) {
       const r = await render(<TaskListView route={route} />)
@@ -360,8 +362,11 @@ describe('on a phone (390 px)', () => {
       // Today's head (title, date, briefing) is its header, in the page on a phone (precision-phone D1).
       const rows = chromeRows(r.container).filter((e) => !e.matches('[data-page-head="day"]'))
       if (route.view === 'today') expect(r.container.querySelector('[data-list-page] > [data-page-head="day"] h1')?.textContent).toBe('Today')
-      expect(rows.map((e) => e.outerHTML.slice(0, 120)), route.view).toEqual([rows[0].outerHTML.slice(0, 120)])
-      expect(rows[0].querySelector('[role="combobox"]'), route.view).toBeTruthy()
+      if (route.view === 'project') {
+        expect(rows.length).toBe(2)
+        expect([...rows[0].querySelectorAll('[data-project-layouts] [role="radio"]')].map((e) => e.textContent)).toEqual(['List', 'Board', 'Timeline', 'Calendar'])
+      } else expect(rows.length).toBe(1)
+      expect(rows.at(-1)!.querySelector('[role="combobox"]'), route.view).toBeTruthy()
       await r.unmount()
     }
   })

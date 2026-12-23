@@ -49,8 +49,8 @@ import { inlineKey } from '../lib/direction'
 const MODE_LABEL = translatedMap<ThemeModePref>({ system: msg('System'), light: msg('Light'), dark: msg('Dark') })
 const DENSITY_LABEL = translatedMap<Density>({ comfortable: msg('Comfortable'), compact: msg('Compact') })
 const TEXT_SIZE_LABEL = translatedMap<TextSize>({ default: msg('Default'), large: msg('Large'), larger: msg('Larger'), largest: msg('Largest') })
-const TASK_OPEN: readonly TaskOpenPref[] = ['page', 'panel']
-const TASK_OPEN_LABEL = translatedMap<TaskOpenPref>({ page: msg('As a page'), panel: msg('In a side panel') })
+const TASK_OPEN: readonly TaskOpenPref[] = ['dialog', 'page', 'panel']
+const TASK_OPEN_LABEL = translatedMap<TaskOpenPref>({ dialog: msg('In a dialog'), page: msg('As a page'), panel: msg('In a side panel') })
 
 /** The destinations of the sidebar's More group, as the switches name them (app-shell "Sidebar structure"). */
 export const PROMOTABLE_LABEL = translatedMap<Promotable>({
@@ -231,7 +231,7 @@ export function AppearanceView({ value, onMode, onAccent, custom, onDensity, row
 }
 
 /** The fixed primary destinations, as the destination list names them. */
-const FIXED_LABEL = translatedMap<(typeof FIXED_DESTINATIONS)[number]>({ inbox: msg('Inbox'), today: msg('Today'), upcoming: msg('Upcoming'), anytime: msg('Anytime'), calendar: msg('Calendar'), views: msg('Views') })
+const FIXED_LABEL = translatedMap<(typeof FIXED_DESTINATIONS)[number]>({ inbox: msg('Inbox'), today: msg('Today'), upcoming: msg('Upcoming'), anytime: msg('Anytime'), calendar: msg('Calendar'), timeline: msg('Timeline'), views: msg('Views') })
 const destinationLabel = (id: DestinationId): string => ((FIXED_DESTINATIONS as readonly string[]).includes(id) ? FIXED_LABEL[id as (typeof FIXED_DESTINATIONS)[number]] : PROMOTABLE_LABEL[id as Promotable])
 const COUNTS_LABEL = translatedMap<SidebarCounts>({ today: msg('Inbox and Today'), all: msg('Every list') })
 

@@ -13,8 +13,8 @@ import { loadQuickAddSettings, resolveDayMonthOrder, resolveLanguages } from '..
 import { ruleFromText, type RepeatPhraseContext } from '../lib/nlp/repeatPhrase'
 import { ruleWords } from '../lib/recurrenceWords'
 import { useDateTimeFormat } from './DateTimePrefsProvider'
-import { pieceRule, seriesBudget } from '../lib/recurring'
-import { walkOccurrences } from '../lib/occurrences'
+import { seriesBudget } from '../lib/recurring'
+import { RepeatDates } from './task-detail/RepeatDates'
 import type { Task } from '../lib/types'
 import { preferredLanguages, t, useLanguageVersion } from '../lib/i18n'
 import { act } from './actionError'
@@ -25,7 +25,7 @@ const HabitSection = lazy(() => import('./habits/HabitSection').then((m) => ({ d
 
 /**
  * The detail panel's recurrence controls (OpenSpec change recurring-tasks): the
- * rule with suggestions and validation, a live preview of the next three
+ * rule with suggestions and validation, a live preview of upcoming
  * occurrences computed locally (works offline), and Skip / This occurrence only.
  * For a calendar rule it also offers "Track as a habit" and, for a habit, the
  * streak and the month history (OpenSpec change habits, design D5), all derived
@@ -69,13 +69,10 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
   // The rule the text means: as stored, or as quick add reads it in the user's languages.
   const read = useMemo(() => ruleFromText(draft, phrases), [draft, phrases])
   const parsed = useMemo(() => (draft.trim() ? parseRule(read ?? draft) : null), [draft, read])
-  const preview = useMemo(() => {
-    if (!parsed?.ok) return []
-    const due = task.due?.date ?? firstOccurrence(parsed.rule, today)
-    // A completion-relative rule counts from today's completion; a calendar rule leaves the exceptions out.
-    if (parsed.rule.afterCompletion) return previewOccurrences(parsed.rule, due, today, budget.taken, 3)
-    return walkOccurrences(pieceRule(parsed.rule, budget), due, today, budget.taken, due, '9999-12-31', (d) => d, budget.except).dates.slice(0, 3)
-  }, [parsed, task.due?.date, today, budget])
+  // Completion-relative dates depend on when the user completes the current task.
+  const due = task.due?.date ?? (parsed?.ok ? firstOccurrence(parsed.rule, today) : today)
+  const preview = parsed?.ok && parsed.rule.afterCompletion
+    ? previewOccurrences(parsed.rule, due, today, budget.taken, 3) : null
 
   const example = useMemo(() => {
     const words = ruleWords('every weekday', true)
@@ -135,12 +132,14 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
         <p className="text-meta text-faint" data-recurrence-hint>{t('Type any interval or pattern, such as {examples}.', { examples: 'every 3 months, every 2nd tuesday, every 10 days after completion' })}</p>
       )}
       {error && <ErrorText>{t('Not a rule I understand: {error}. The previous rule is kept.', { error })}</ErrorText>}
-      {preview.length > 0 && (
+      {parsed?.ok && !parsed.rule.afterCompletion && <RepeatDates key={parsed.canonical + due}
+        rule={parsed.rule} date={due} today={today} budget={budget} />}
+      {preview && preview.length > 0 && (
         <p className="text-meta text-muted" data-recurrence-preview>
           {t('Next: {join}', { join: preview.map((d) => `${weekday(d).slice(0, 3)} ${formatShort(d)}`).join(' · ') })}
         </p>
       )}
-      {parsed?.ok && preview.length === 0 && <p className="text-meta text-muted">{t('No further occurrences: the next completion ends the series.')}</p>}
+      {preview?.length === 0 && <p className="text-meta text-muted">{t('No further occurrences: the next completion ends the series.')}</p>}
       {recurring && (
         <div className="flex flex-wrap gap-2 pt-1">
           <Tooltip label={skipDoes()} shortcut={keysOf('list.skip')}>

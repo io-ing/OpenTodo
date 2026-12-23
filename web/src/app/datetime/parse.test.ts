@@ -84,3 +84,14 @@ describe('parseDateTimeInput', () => {
     expect(parseDateTimeInput(parts[0], { ...DM, languages: [code] })?.time, `${code}: a time in ${parts[0]}`).toBeTruthy()
   })
 })
+
+it('reads Chinese display dates without rolling a selected past date into next year', () => {
+  const opts = { ...YMD, today: '2026-12-21', selected: '2026-11-02' }
+  expect(parseDateInput('11月3日周一', opts)).toBe('2026-11-03')
+  expect(parseDateTimeInput('11月3日', opts)).toEqual({ date: '2026-11-03' })
+  expect(parseDateInput('2028年2月29日星期二', opts)).toBe('2028-02-29')
+  expect(parseDateInput('11月3日', { ...opts, selected: null })).toBe('2027-11-03')
+  expect(parseDateInput('2月29日', opts)).toBeNull()
+  expect(parseDateTimeInput('2027年2月29日', opts)).toBeNull()
+  expect(parseDateInput('11月3日周一abc', opts)).toBeNull()
+})

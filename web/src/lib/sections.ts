@@ -195,10 +195,12 @@ export async function loadCollapsedSections(projectId: string): Promise<string[]
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 }
 
-export async function setSectionCollapsed(projectId: string, key: string, collapsed: boolean): Promise<string[]> {
+export async function setSectionCollapsed(projectId: string, keys: string | readonly string[], collapsed: boolean): Promise<string[]> {
   const set = new Set(await loadCollapsedSections(projectId))
-  if (collapsed) set.add(key)
-  else set.delete(key)
+  for (const key of typeof keys === 'string' ? [keys] : keys) {
+    if (collapsed) set.add(key)
+    else set.delete(key)
+  }
   const list = [...set]
   await setMeta(collapsedKey(projectId), list)
   return list

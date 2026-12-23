@@ -57,14 +57,14 @@ function keptAwaySet(projects: Row[], cached: string[]): Set<string> {
 
 /** Loads the snapshot and lays the overlay over it. */
 export async function loadSnapshot(overlay: ProposedChange[] = []): Promise<Snapshot> {
-  const [projects, labels, sections, tasks, memberships, me, cached, prefs] = await Promise.all([
+  const [projects, labels, sections, tasks, memberships, me, cached] = await Promise.all([
     db.projects.toArray(), db.labels.toArray(), db.sections.toArray(), db.tasks.toArray(), membershipMap(), currentUserId(),
-    getMeta<string[]>(AGENT_EXCLUSIONS_KEY, []).catch(() => [] as string[]), db.userPrefs.get('me'),
+    getMeta<string[]>(AGENT_EXCLUSIONS_KEY, []).catch(() => [] as string[]),
   ])
   const keptAway = keptAwaySet(projects as unknown as Row[], Array.isArray(cached) ? cached : [])
   const snap: Snapshot = {
     userId: me ?? '', projects: new Map(), projList: [], labels: new Map(), labelList: [], sections: new Map(), tasks: [], byId: new Map(), memberships,
-    keep: prefs?.complete_subtasks === 'keep',
+    keep: true,
   }
   for (const p of projects as unknown as Row[]) {
     if (isDeleted(p) || keptAway.has(str(p, 'id'))) continue

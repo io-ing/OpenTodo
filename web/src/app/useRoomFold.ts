@@ -18,7 +18,7 @@ export function useRoomFold(frame: RefObject<HTMLElement | null>): { sidebar: Si
   const stored = useSidebarLayout()
   const panel = usePanel()
   const wide = useMediaQuery(SPLIT_QUERY)
-  const docked = !!panel && wide && !stored.collapsed
+  const docked = !!panel && !(panel.kind === 'task' && panel.dialog) && wide && !stored.collapsed
   const [folded, setFolded] = useState(false)
   const [held, setHeld] = useState(false)
   useEffect(() => {

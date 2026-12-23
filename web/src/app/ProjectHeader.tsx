@@ -1,4 +1,4 @@
-import { Button, DESKTOP_HEADER_QUERY, Icon, PageHeader, ProgressRing, ReadAs, Tooltip, ActionMenu, useMediaQuery, type ActionGroup } from '../ui'
+import { Button, DESKTOP_HEADER_QUERY, Icon, PageHeader, ProgressRing, ReadAs, SegmentedControl, Tooltip, ActionMenu, useMediaQuery, type ActionGroup } from '../ui'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useDemo } from '../lib/demo'
@@ -11,11 +11,12 @@ import { ProjectMark } from './Sidebar'
 import { useShortcutScope } from './shortcuts'
 import { keysOf } from '../lib/shortcuts'
 import { t } from '../lib/i18n'
+import { act } from './actionError'
 import { inMaintenance } from '../lib/reviewCadence'
 import { useLiveTasks, useOpenTaskCount } from '../lib/liveTasks'
 import { percentOf, projectProgressOf, shareOf, showsProgress } from '../lib/progress'
 import { useProjectViewMode, useShowCompletedPref } from '../lib/liveData'
-import { saveShowCompleted } from '../lib/sections'
+import { saveShowCompleted, saveViewMode, type ProjectViewMode } from '../lib/sections'
 import { isReusable } from '../lib/reusable'
 import { printItems } from './menus/printItem'
 import { composing } from '../lib/composeKey'
@@ -181,7 +182,11 @@ export function ProjectHeader({ project, userId, actions, display, menuGroups, s
         menu={<ActionMenu label={t('Project menu')} title={project.name} groups={phone ? [...phone.groups, { items: [shareItem] }, ...groups] : [...(menuGroups ?? []), ...groups]}
           trigger={<Icon name="ellipsis" size="md" />} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm touch-target px-2 py-1.5" width="sm:w-72"
           open={menuOpen} onOpenChange={(v) => { setMenuOpen(v); if (!v) setStartPicker(null) }} startPicker={startPicker} />}>
-        {secondary}
+        <div data-project-layouts className="flex flex-wrap items-center gap-2">
+          <SegmentedControl label={t('Project layout')} value={layoutMode} onChange={(mode: ProjectViewMode) => act(saveViewMode(project.id, mode))}
+            options={[{ id: 'list', label: t('List') }, { id: 'board', label: t('Board') }, { id: 'timeline', label: t('Timeline') }, { id: 'calendar', label: t('Calendar') }]} />
+          {secondary}
+        </div>
       </PageHeader>
       {menu.dialogs}
     </>

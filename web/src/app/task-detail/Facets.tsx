@@ -4,8 +4,9 @@
 // sheet on phones) with Clear and Done; the When parts share one popover that shows
 // one segment at a time. The Add menu offers what is not set, grouped by facet.
 // Every editor writes exactly the operation its chip wrote (usePropertiesModel).
+import { useResetOnChange } from '../../lib/useResetOnChange'
 import { useFeature } from '../../lib/features'
-import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Suspense, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { lazy } from '../../lib/lazy'
 import { facetsOf, type FacetId, type FacetPart, type WhenSegmentId } from '../../lib/facets'
 import { removeLabel } from '../../lib/labels'
@@ -125,8 +126,9 @@ export function usePartEditor(m: PropertiesModel, task: Task) {
   editingRef.current = ed.editing
   // The anchor of the open editor: the part that opened it, read when the popover places itself.
   const anchor = useMemo<RefObject<HTMLElement | null>>(() => ({ get current() { return anchors.current.get(editingRef.current ?? '') ?? null } }), [])
-  const [segment, setSegment] = useState<WhenSegmentId>('due')
-  useEffect(() => { const s = SEGMENT_OF[ed.editing ?? '']; if (s) setSegment(s) }, [ed.editing])
+  const initial = SEGMENT_OF[ed.editing ?? ''] ?? 'due'
+  const [segment, setSegment] = useState<WhenSegmentId>(initial)
+  useResetOnChange([task.id, ed.editing], () => setSegment(initial))
   const setEditing = (id: string, on: boolean) => (OPTIONAL.has(id) ? ed.chipProps(id as Optional) : ed.fixedChip(id)).onEditingChange(on)
   const close = () => { if (ed.editing) setEditing(ed.editing, false) }
   const activate = (id: string) => {
@@ -152,10 +154,10 @@ export function Facets(props: PropertiesProps) {
   const ed = m.editing
   const pe = usePartEditor(m, task)
   const revealed = useMemo(() => {
-    const ids = new Set<string>()
+    const ids = new Set<string>(readOnly ? [] : ['when', 'deadline', 'repeat', 'reminders'])
     for (const id of OPTIONAL) if (ed.visible(id as Optional)) ids.add(id)
     return ids
-  }, [ed])
+  }, [ed, readOnly])
   const { facets, shownLocation } = useFacetParts(props, m, revealed)
   const line = (facet: FacetId, icon: IconName, name: string, parts: FacetPart[]) => (
     <FacetLine facet={facet} icon={icon} name={name} parts={parts} readOnly={readOnly} open={pe.open}
@@ -301,11 +303,7 @@ function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: Properti
       { id: 'location', label: t('Location'), icon: 'map-pin', when: locationsOn },
     ] },
     { title: t('When'), offers: [
-      { id: 'deadline', label: t('Deadline'), icon: 'hourglass', shortcut: keysOf('list.deadline') },
-      { id: 'when', label: t('Start'), icon: 'calendar-range', shortcut: keysOf('list.defer') },
       { id: 'evening', label: t('This Evening'), icon: 'moon', shortcut: keysOf('list.evening'), run: () => act(eveningUndoable(task.id, true)) },
-      { id: 'reminders', label: t('Reminder'), icon: 'alarm-clock' },
-      { id: 'repeat', label: t('Repeat'), icon: 'repeat' },
     ] },
     { title: t('How'), offers: [
       { id: 'estimate', label: t('Estimate'), icon: 'clock', shortcut: keysOf('list.estimate') },

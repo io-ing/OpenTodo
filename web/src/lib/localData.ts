@@ -346,7 +346,7 @@ export function useTask(id: string | null | undefined): Task | null | undefined 
 
 /** The live (not deleted) subtasks of a task, in position order. */
 export function useSubtasks(parentId: string): Task[] {
-  return useLiveQuery(() => db.tasks.where('parent_id').equals(parentId).filter((tk) => !tk.deleted_at).sortBy('position'), [parentId], NO_TASK_ROWS)
+  return useLiveQuery(() => db.tasks.where('parent_id').equals(parentId).filter((tk) => !tk.deleted_at && !tk.series_id).sortBy('position'), [parentId], NO_TASK_ROWS)
 }
 
 /** The empty list a task query returns while it is still reading (compare by identity). */

@@ -3,6 +3,7 @@
 // alone chooses the screens, below 768 px; the phone Today lists what the desktop Today lists and
 // its row writes through the shared code; the phone task page shows a task's facts
 // as rows and buttons and edits them with the present editors and the date sheet.
+import { setTaskOpen } from '../lib/userPrefs'
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
@@ -201,6 +202,7 @@ describe('the phone task page', () => {
   const part = (id: string) => screen('task')!.querySelector<HTMLElement>(`[data-part="${id}"]`)
 
   it('opens from Today on a tap, with the way back named and the tab bar hidden', async () => {
+    await setTaskOpen('page')
     const s = await seed()
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => rowIds().length === 4, 'the rows')
@@ -231,31 +233,28 @@ describe('the phone task page', () => {
     await waitFor(() => document.querySelectorAll('[role="menuitem"]').length > 0, 'the Add menu')
     return [...document.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent ?? '')
   }
-  const item = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.startsWith(name))!
 
   it('draws what the task has as rows and offers the rest in one Add row, none behind a "more"', async () => {
     const { r } = await open({ title: 'Renew passport', due: { date: addDaysISO(today, 1) }, priority: 2, estimate_minutes: 45 })
     await waitFor(() => !!part('estimate'), 'the facts')
     const rows = [...screen('task')!.querySelectorAll('[data-fact]')].map((el) => el.getAttribute('data-fact'))
     // The desktop column's order; a dated task without a project has no Project row (task-facts-set-only).
-    expect(rows).toEqual(['due', 'priority', 'estimate'])
+    expect(rows).toEqual(['when', 'due', 'deadline', 'reminders', 'repeat', 'priority', 'estimate'])
     for (const el of screen('task')!.querySelectorAll('[data-fact] > button')) expect(el.className).toContain('min-h-12')
     // One Add row ends the last card (task-facts-set-only): no chips, no "More properties".
     expect(screen('task')!.querySelectorAll('[data-fact-add]')).toHaveLength(1)
     expect(screen('task')!.querySelector('[data-fact-chips], [data-facts-more]')).toBeNull()
     expect(screen('task')!.querySelector('[data-fact-add] button')!.className).toContain('min-h-12')
     const items = await addItems()
-    for (const name of ['Deadline', 'Reminder', 'Repeat', 'Location', 'Labels', 'Project', 'Choose files…', 'Add a link…']) expect(items.some((l) => l.startsWith(name)), name).toBe(true)
+    for (const name of ['Location', 'Labels', 'Project', 'Choose files…', 'Add a link…']) expect(items.some((l) => l.startsWith(name)), name).toBe(true)
     expect(items.some((l) => l.startsWith('Estimate'))).toBe(false)
     await r.unmount()
   })
 
-  it('a task without a date offers Do in Add, which opens the date sheet; Tomorrow sets the date, which becomes a row', async () => {
+  it('an undated task opens its date sheet directly and Tomorrow sets the date', async () => {
     const { id, r } = await open({ title: 'Renew passport' })
     await waitFor(() => !!screen('task')!.querySelector('[data-add-property]'), 'Add')
-    expect(part('due')).toBeNull()
-    await addItems()
-    await click(item('Do'))
+    await click(part('due')!)
     await waitFor(() => !!document.querySelector('[data-phone-date]'), 'the date sheet')
     expect([...document.querySelectorAll('[data-date-choice]')].map((el) => el.getAttribute('data-date-choice')))
       // A choice on the same day as one before it is left out (phone-ease D4): on a Sunday only Today and Tomorrow.

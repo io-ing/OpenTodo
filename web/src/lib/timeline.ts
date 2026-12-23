@@ -29,31 +29,10 @@ export function spanOf(task: Dated, today: string, zone?: string): Span | null {
   return { from: dates[0], to: dates[dates.length - 1], dueAt: due, deadlineAt: deadline, late: !!missed, lateBy: missed ? daysBetweenISO(missed, today) : 0 }
 }
 
-export type Zoom = 'day' | 'week'
+export type Zoom = 'day' | 'week' | 'fit'
 
 /** Pixels per day at each zoom. */
-export const PX_PER_DAY: Record<Zoom, number> = { day: 32, week: 14 }
-
-/** The visible window (design D6): anchor − 4 weeks … anchor + 12 weeks. */
-export const WINDOW_BEFORE_DAYS = 28
-export const WINDOW_AFTER_DAYS = 84
-
-/**
- * The axis columns around `anchor`: one ISO date per day, or the first day of each
- * week (starting on `weekStart`, 0 = Sunday) at week zoom.
- */
-export function axis(anchor: string, zoom: Zoom, weekStart = 1): { columns: string[]; from: string; to: string; pxPerDay: number } {
-  let from = addDaysISO(anchor, -WINDOW_BEFORE_DAYS)
-  const to = addDaysISO(anchor, WINDOW_AFTER_DAYS)
-  if (zoom === 'week') {
-    const [y, m, d] = from.split('-').map(Number)
-    from = addDaysISO(from, -((new Date(y, m - 1, d).getDay() - weekStart + 7) % 7))
-  }
-  const step = zoom === 'week' ? 7 : 1
-  const columns: string[] = []
-  for (let c = from; c <= to; c = addDaysISO(c, step)) columns.push(c)
-  return { columns, from, to, pxPerDay: PX_PER_DAY[zoom] }
-}
+export const PX_PER_DAY: Record<Zoom, number> = { day: 32, week: 14, fit: 1 }
 
 /** Offset in days of `iso` from the axis start (may be negative or past the end). */
 export function dayOffset(from: string, iso: string): number {

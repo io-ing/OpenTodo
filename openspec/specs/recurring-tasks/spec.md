@@ -25,7 +25,7 @@ The grammar SHALL be case-insensitive English of the form `every <pattern> [afte
 
 #### Scenario: Canonical storage
 - **WHEN** the user types `Every  2nd  Tuesday`
-- **THEN** the stored rule is `every 2nd tuesday` and the preview shows the next three second Tuesdays
+- **THEN** the stored rule is `every 2nd tuesday` and the preview shows the upcoming second Tuesdays with an option to extend the list
 
 #### Scenario: Weekday list
 - **WHEN** the user enters `every mon, wed, fri`
@@ -169,7 +169,7 @@ Completing an occurrence SHALL produce a completed occurrence record whose id is
 - **THEN** after sync the series stays deleted and the completed occurrence record remains in Completed
 
 ### Requirement: Recurring tasks in views
-Today, Upcoming and project views SHALL show a recurring task once, at its current occurrence, with a repeat indicator and the rule visible in the detail panel. Completed SHALL list each completed occurrence as its own entry. The detail panel SHALL show a preview of the next three occurrences, computed locally, and SHALL make the rule, skip and detach controls reachable with the keyboard. The calendar's Plan mode (OpenSpec `planner-view`) SHALL additionally draw the occurrences that would follow the current one, dimmed and read-only, computed on the device from the rule and never written. Day, Week and Month SHALL draw them too while the device's "Show repeating occurrences" switch is on (see "Projected occurrences in the calendar"), and Upcoming SHALL list them only when its own switch is on (see "Repeating occurrences in Upcoming"); every other view shows only the current occurrence.
+Today, Upcoming and project views SHALL show a recurring task once, at its current occurrence, with a repeat indicator and the rule visible in the detail panel. Completed SHALL list each completed occurrence as its own entry. The detail panel SHALL show a locally computed preview including the current date and remaining calendar occurrences, with more dates available for long or unbounded series, and SHALL make the rule, skip and detach controls reachable with the keyboard. The calendar's Plan mode (OpenSpec `planner-view`) SHALL additionally draw the occurrences that would follow the current one, dimmed and read-only, computed on the device from the rule and never written. Day, Week and Month SHALL draw them too while the device's "Show repeating occurrences" switch is on (see "Projected occurrences in the calendar"), and Upcoming SHALL list them only when its own switch is on (see "Repeating occurrences in Upcoming"); every other view shows only the current occurrence.
 
 #### Scenario: One row per series
 - **WHEN** Upcoming is opened with a task due tomorrow that repeats daily, and Upcoming's "Show repeating occurrences" is off
@@ -177,11 +177,15 @@ Today, Upcoming and project views SHALL show a recurring task once, at its curre
 
 #### Scenario: Preview updates offline
 - **WHEN** the device is offline and the user changes the rule in the detail panel
-- **THEN** the next-three preview updates immediately
+- **THEN** the remaining schedule updates immediately
 
 #### Scenario: Projected in the plan only
 - **WHEN** the calendar's "Show repeating occurrences" is off on the device and a task with `every monday` due next Monday is viewed in Upcoming, the Month and the Plan
 - **THEN** Upcoming and the Month list it on next Monday only, and the Plan lists it on next Monday as a row and on the Mondays after as dimmed projections that cannot be moved and write nothing
+
+#### Scenario: Two training days a week
+- **WHEN** the open occurrence is Thursday 2026-12-24 and the task repeats every Monday and Thursday until 2027-01-23
+- **THEN** the preview lists all nine remaining dates ending on 2027-01-21 and omits completed history
 
 ### Requirement: Deadline follows the series
 When a series moves to its next occurrence (by completion, skip or detaching), a deadline on the series SHALL move by the same number of calendar days as the due date moved. The completed occurrence record and a detached copy SHALL keep the deadline of the occurrence they were made from. The shift SHALL be a function of the old and new due dates computed on the device, so devices that complete the same occurrence offline converge on the same deadline.
@@ -231,6 +235,10 @@ The Repeat segment of the When popover SHALL show the current rule in words when
 #### Scenario: Offline preset
 - **WHEN** the device is offline and the user chooses Every day
 - **THEN** the rule applies locally at once, and syncs with the usual last-writer-wins rule when the device is back online
+
+#### Scenario: Configure a renewal
+- **WHEN** the user picks monthly, three-month, six-month or yearly repetition and sets an execution date and optional end
+- **THEN** the editor SHALL preview upcoming dates locally and apply the rule and anchor together on confirmation, preserving time, skipping exceptions and using existing offline operations with field-level sync and undo. Existing simple schedules SHALL prefill their end.
 
 ### Requirement: Projected occurrences in the calendar
 While the device's "Show repeating occurrences" switch is on, Day, Week and Month SHALL draw, for every open recurring task they would show, the occurrences that follow its current one inside the shown range: computed on the device from the series row and its occurrence records with the calculator Plan uses (the same dates on every device, offline included), stopped by the rule's end condition, at most 31 per series per range, and never written as an operation, row or cache. A timed projection SHALL be a block at its time sized by the series' estimate, a date-only projection a chip in the day's unscheduled lane, and in Month a row in the day's cell ordered with the day's tasks. A projection SHALL be drawn in the projected style (faint fill of the series' project hue, dashed leading edge, repeat icon) and SHALL be announced as projected with its date. No projection SHALL be drawn on or before the current occurrence, nor before today. The series itself SHALL stay one ordinary block or row on its current date. Below 640 px the Week agenda and the Month day list SHALL list projections as dimmed rows after the day's tasks; the Month grid's per-day count SHALL count tasks only.
@@ -627,3 +635,25 @@ The recurrence calculators SHALL give, for a calendar rule, the last occurrence 
 #### Scenario: Month end
 - **WHEN** a monthly rule's due date is January 31 and the date asked is March 30
 - **THEN** the latest occurrence is February 28
+
+### Requirement: Annual reminder dates
+The annual preset SHALL allow choosing month, day, inclusive final year and a reminder at execution time, with a preview including the first occurrence and every subsequent date through the selected year. Saving SHALL use normal task and reminder operations with one undo.
+
+#### Scenario: May renewal through 2030
+- **WHEN** on 2026-12-23 the user chooses May 25 each year through 2030
+- **THEN** the editor shows May 25 in 2027, 2028, 2029 and 2030 before saving, with the reminder time if enabled
+
+#### Scenario: Reopening a saved schedule
+- **WHEN** the task already has an on-time reminder and annual rule
+- **THEN** the editor reflects the existing settings and avoids duplicate reminders
+
+### Requirement: Renewal schedule in subscription presets
+The monthly, quarterly and half-yearly editors SHALL show the current execution date and projected dates through the inclusive end, respecting exceptions. They SHALL show a total for complete previews and offer further dates for open-ended or paginated previews.
+
+#### Scenario: End before the monthly billing day
+- **WHEN** a monthly task starts on 2026-12-25 and ends on 2027-11-23
+- **THEN** the preview shows eleven dates from 2026-12-25 through 2027-10-25
+
+#### Scenario: Unbounded dates
+- **WHEN** a user requests more dates without an end
+- **THEN** the preview grows without writing to the task

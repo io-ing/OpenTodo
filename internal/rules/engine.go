@@ -218,8 +218,7 @@ type world struct {
 	trackedOcc map[string]int
 	changed    map[string]string
 	encrypted  bool
-	// keep is user_prefs.complete_subtasks "keep": a completion leaves the open
-	// subtasks open (keep-open-subtasks D4).
+	// keep preserves independent descendant states for every loaded world.
 	keep bool
 	// projectRows and labelNames serve routine steps (routines-engine).
 	projectRows map[string]opsync.Entity
@@ -252,14 +251,14 @@ type world struct {
 
 // load reads one user's rows, zone and preferences.
 func (e *Engine) load(ctx context.Context, uid string) (*world, error) {
-	w := &world{uid: uid, tasks: map[string]opsync.Entity{}, parent: map[string]string{}, labels: map[string]bool{}, sections: map[string]string{},
+	w := &world{uid: uid, keep: true, tasks: map[string]opsync.Entity{}, parent: map[string]string{}, labels: map[string]bool{}, sections: map[string]string{},
 		projectRows: map[string]opsync.Entity{}, labelNames: map[string]bool{}, labelName: map[string]string{}, sectionName: map[string]string{}}
 	if found, err := settings.New(e.db).Get(ctx, "tz_offset:"+uid, &w.offset); err != nil || !found {
 		w.offset = 0
 	}
 	if prefs, err := e.Sync.Get(ctx, uid, "user_prefs", "me"); err == nil && prefs != nil {
 		w.dayStart = prefs.String("day_start")
-		w.keep = prefs.String("complete_subtasks") == "keep"
+		// Parent and child completions are independent.
 		switch prefs.String("week_start") {
 		case "sun":
 			w.weekStart = time.Sunday

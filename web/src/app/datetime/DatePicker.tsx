@@ -5,7 +5,7 @@
 // commits at once; nothing hides behind an icon. The Do on segment (when-picker D4,
 // D5) puts the field first, takes a date with a time ("tomorrow 3pm") and shows the
 // quick choices as one compact line.
-import { type KeyboardEvent, useEffect, useId, useState } from 'react'
+import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import { addDaysISO, formatDate, formatTime, logicalToday, type QuickChoice } from '../../lib/dates'
 import { t } from '../../lib/i18n'
 import { Tooltip } from '../../ui'
@@ -44,22 +44,29 @@ export interface DatePickerProps {
    * takes no room while empty.
    */
   compact?: boolean
+  /** Tabbed task editors keep the field above the dated choices. */
+  fieldFirst?: boolean
 }
 
-export function DatePicker({ value, onChange, onChangeTimed, label, choices, chosen, onChoice, emptyText, validate, autoFocus, marked, compact = false }: DatePickerProps) {
+export function DatePicker({ value, onChange, onChangeTimed, label, choices, chosen, onChoice, emptyText, validate, autoFocus, marked, compact = false, fieldFirst = compact }: DatePickerProps) {
   const { resolved } = useDateTimeFormat()
   const today = logicalToday()
   const words = value ? formatDate(value, 'long', resolved) : ''
-  const [draft, setDraft] = useState(words)
-  const [editing, setEditing] = useState(false)
+  const numeric = value ? formatDate(value, 'numeric', resolved) : ''
+  // Some system calendars use digits or separators our numeric reader cannot parse.
+  const editable = value && parseDateInput(numeric, { today, prefs: resolved }) !== value ? value : numeric
+  const [draft, setDraft] = useState<string | null>(null)
+  const [focused, setFocused] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  // Select after the localized label has been replaced by the editable date.
+  useLayoutEffect(() => { if (focused) input.current?.select() }, [focused])
   const [error, setError] = useState<string | null>(null)
   const fieldId = useId()
   const previewId = useId()
-  useEffect(() => { if (!editing) setDraft(words) }, [words, editing])
 
   const read = (text: string): DateTimeInput | null => {
-    if (!text || text === words) return null
-    const opts = { today, prefs: resolved, languages: inputLanguages() }
+    if (!text || text === words || text === editable) return null
+    const opts = { today, selected: value, prefs: resolved, languages: inputLanguages() }
     if (onChangeTimed) {
       const got = parseDateTimeInput(text, opts)
       return got ? { ...got, date: got.date ?? value ?? today } : null
@@ -67,7 +74,7 @@ export function DatePicker({ value, onChange, onChangeTimed, label, choices, cho
     const date = parseDateInput(text, opts)
     return date ? { date } : null
   }
-  const parsed = editing ? read(draft.trim()) : null
+  const parsed = draft !== null ? read(draft.trim()) : null
   const on = chosen !== undefined ? chosen : choices.find((c) => c.date !== null && c.date === value)?.id ?? (value === null ? choices.find((c) => c.date === null)?.id ?? null : null)
 
   const refused = (iso: string) => {
@@ -78,14 +85,15 @@ export function DatePicker({ value, onChange, onChangeTimed, label, choices, cho
   const set = (iso: string | null) => {
     if (iso && refused(iso)) return false
     setError(null)
+    setDraft(null)
     if (iso !== value) onChange(iso)
     return true
   }
   const commit = () => {
+    if (draft === null) return
     const text = draft.trim()
-    // Emptying the field clears the date.
-    if (!text && value !== null && editing) { set(null); return }
-    if (!text || text === words) { setError(null); return }
+    if (!text) { set(null); return }
+    if (text === words || text === editable) { setDraft(null); setError(null); return }
     const got = read(text)
     if (!got?.date) {
       setError(t('Not a valid date. Try {example}, {iso} or “tomorrow”.', { example: formatDate(today, 'numeric', resolved), iso: today }))
@@ -95,15 +103,16 @@ export function DatePicker({ value, onChange, onChangeTimed, label, choices, cho
       if (refused(got.date)) return
       onChangeTimed(got.date, got.time)
     } else if (!set(got.date)) return
-    setEditing(false)
-    setDraft(formatDate(got.date, 'long', resolved))
+    setDraft(null)
   }
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (composing(e)) return
     if (e.key === 'Enter') { e.preventDefault(); commit() }
-    else if (e.key === 'Escape' && draft !== words) { e.stopPropagation(); setDraft(words); setError(null) }
+    else if (e.key === 'Escape' && draft !== null) { e.stopPropagation(); setDraft(null); setError(null) }
   }
   const pick = (c: QuickChoice) => {
+    setDraft(null)
+    setError(null)
     if (c.date === 'someday') { onChoice?.(c); return }
     if (onChoice && c.date === null) { onChoice(c); return }
     set(c.date)
@@ -113,12 +122,12 @@ export function DatePicker({ value, onChange, onChangeTimed, label, choices, cho
   const field = (
     <div>
       <label htmlFor={fieldId} className="sr-only">{label}</label>
-      <input id={fieldId} className="ui-input w-full" autoComplete="off" spellCheck={false} autoFocus={autoFocus}
-        value={editing ? draft : words} placeholder={emptyText ?? t('Type a date: fri, 3 days, {example}', { example: formatDate(addDaysISO(today, 1), 'numeric', resolved) })}
+      <input ref={input} id={fieldId} className="ui-input w-full" autoComplete="off" spellCheck={false} autoFocus={autoFocus}
+        value={draft ?? (focused ? editable : words)} placeholder={emptyText ?? t('Type a date: fri, 3 days, {example}', { example: formatDate(addDaysISO(today, 1), 'numeric', resolved) })}
         aria-describedby={previewId} aria-invalid={!!error}
-        onFocus={(e) => { setEditing(true); setDraft(words); e.currentTarget.select() }}
-        onChange={(e) => { setEditing(true); setDraft(e.target.value); setError(null) }}
-        onBlur={() => { commit(); setEditing(false) }}
+        onFocus={() => setFocused(true)}
+        onChange={(e) => { setDraft(e.target.value); setError(null) }}
+        onBlur={() => { commit(); setFocused(false) }}
         onKeyDown={onKey} data-date-words />
       {/* In the compact layout the empty preview takes no room; it stays in the tree as the field's description. */}
       <p id={previewId} className={`text-meta ${compact ? (previewText ? 'mt-1' : 'h-0 overflow-hidden') : 'mt-1 min-h-5'} ${error ? 'text-danger' : 'text-muted'}`}
@@ -150,8 +159,8 @@ export function DatePicker({ value, onChange, onChangeTimed, label, choices, cho
 
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'} data-date-picker data-compact={compact || undefined}>
-      {compact ? <>{field}{quick}</> : <>{quick}{field}</>}
-      <CalendarGrid value={value} prefs={resolved} onPick={(iso) => { setEditing(false); set(iso) }} compact marked={marked} />
+      {fieldFirst ? <>{field}{quick}</> : <>{quick}{field}</>}
+      <CalendarGrid value={value} prefs={resolved} onPick={set} compact marked={marked} />
     </div>
   )
 }

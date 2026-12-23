@@ -286,3 +286,35 @@ For an encrypted page, the publisher's devices SHALL find their pages and the wr
 #### Scenario: Invalid snapshot or reply
 - **WHEN** a snapshot is larger than 256 KB, a guest's encrypted reply larger than 16 KB, or a snapshot is uploaded for a task whose page is served live
 - **THEN** the response is 400 `invalid_input` (409 `page_not_encrypted` for the live page) and nothing is stored
+
+### Requirement: Persistent scheduling facts
+Editable task pages SHALL keep start, execution, deadline, repeat and reminders accessible with or without values, offline and after sync, reusing existing field operations.
+
+#### Scenario: Inspect an undated task
+- **WHEN** a user opens an editable task without dates
+- **THEN** all three date editors can be reached directly without first adding a property
+
+### Requirement: Stable task date editing
+Date editors SHALL present the requested field from their first render. Selection SHALL keep the grid stable and show the chosen range without reverting to stale values while saving. Existing offline writes, undo and field-level sync SHALL remain unchanged.
+
+#### Scenario: Reopen after a tab switch
+- **WHEN** the deadline editor closes and the user opens the start editor
+- **THEN** the start editor appears immediately
+
+#### Scenario: Complete a range
+- **WHEN** a valid second date is picked
+- **THEN** the new range stays visible while the local task refreshes
+
+### Requirement: Fast range planning
+The editor SHALL offer this and next week, month, quarter and year, editable endpoints, year and month navigation and two-day picking. These choices SHALL use the same local dates offline and sync existing fields.
+
+#### Scenario: Choose next year
+- **WHEN** next year is selected in 2026
+- **THEN** the proposed dates run from 2027-01-01 through 2027-12-31
+
+### Requirement: Shared date windows
+Users SHALL preview a common window for selected tasks or copy the parent window to open direct subtasks. Applying SHALL support undo offline, sync via normal operations, preserve execution, skip conflicts and unauthorized changes and never link subsequent edits.
+
+#### Scenario: Copy a plan
+- **WHEN** the user confirms a parent window
+- **THEN** eligible direct children receive independent date values and deeper tasks stay unchanged

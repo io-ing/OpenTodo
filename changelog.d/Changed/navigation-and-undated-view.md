@@ -1,0 +1,1 @@
+Open the combined project timeline directly below Calendar in the sidebar. The footer now names Today's schedule and Open today's day view, distinguishing it from the main Month entry. Views offers No dates for tasks without a due date, start date or deadline, ready to edit and save. Filter links retain their conditions on reload and Back.

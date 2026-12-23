@@ -141,3 +141,21 @@ At every width the focused day of the Month grid SHALL be marked by a filled cir
 #### Scenario: Today chosen
 - **WHEN** the Month opens on the current month
 - **THEN** today's number is a filled accent circle and no other day is filled
+
+### Requirement: Official China holiday labels
+The Chinese month calendar SHALL display the same published holiday and adjusted working day information as the date picker without adding tasks or changing working-day logic.
+
+#### Scenario: Spring Festival break
+- **WHEN** the Chinese month view includes February 2027
+- **THEN** February 5 through 13 show time off and February 14 shows make-up work
+
+### Requirement: Chinese calendar day annotations
+In Chinese, calendar days SHALL show a festival name, otherwise a solar term, otherwise the lunar day or month name on day one. A workday or rest badge SHALL remain independent. The full description SHALL retain coinciding information.
+
+#### Scenario: Spring Festival is distinct from the start of the break
+- **WHEN** February 2027 is shown in Chinese
+- **THEN** February 5 shows New Year's Eve, February 6 shows Spring Festival, February 7 shows the second lunar day, and each has a rest badge
+
+#### Scenario: Non-Chinese calendar
+- **WHEN** another interface language is selected
+- **THEN** the day cells retain the original labels

@@ -8,7 +8,8 @@ const ZOOM_KEY = 'ot.timeline.zoom'
 const listeners = new Set<() => void>()
 
 function read(): Zoom {
-  return readString(ZOOM_KEY) === 'week' ? 'week' : 'day'
+  const stored = readString(ZOOM_KEY)
+  return stored === 'day' || stored === 'week' ? stored : 'fit'
 }
 
 export function setTimelineZoom(z: Zoom): void {

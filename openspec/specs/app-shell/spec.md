@@ -17,9 +17,9 @@ From 768 px wide the shell SHALL fill the viewport height with the sidebar and t
 - **THEN** it fails if more than three elements can scroll vertically, naming the screen and the extra element
 
 ### Requirement: Sidebar structure
-The sidebar SHALL show, top to bottom: the workspace control (the current workspace's picture and name, opening the workspace switcher, see "Workspace picture") with a search button beside it (search and commands), pinned at the top; then, in one scroller, the primary destinations Inbox, Today, Upcoming, Anytime, Calendar (Day, Week, Month, Quarter or Plan, as last used) and Views, then a "More" group collapsed by default (Completed, Review, Statistics, Focus, Habits while on, Updates when a project is shared, Locations, Routines, Trash, New view, Ask when available), the Favourites group when the user has pinned anything in the current workspace, then Projects, Labels and Views, each collapsible with its state remembered on the device and its item count on the header while collapsed; then one pinned footer row holding the account (avatar and name, opening the account menu), the assistant launcher when the assistant is available, notifications; then, under it, the brand line (see "Brand line in the sidebar footer"), whose place the sync status takes while it needs attention (see "Sync status is quiet"). Every group, row and count SHALL be those of the current workspace. On a device that has not stored a state for a group, Projects SHALL start open and Labels and Views SHALL start closed. From 768 px with a fine pointer, More SHALL instead be a row after the primary destinations that opens a menu of those destinations, carrying the same marker on the row. Only the workspace control, and the footer with the day's schedule above it, SHALL be pinned, so promoted destinations never take the scroller's room; on a screen where everything fits, nothing scrolls. The Views group SHALL be shown only once the user has a saved view in the current workspace and the Labels group only once the user has a label there; an empty group shows nothing, not a placeholder sentence.
+The sidebar SHALL show, top to bottom: the workspace control (the current workspace's picture and name, opening the workspace switcher, see "Workspace picture") with a search button beside it (search and commands), pinned at the top; then, in one scroller, the primary destinations Inbox, Today, Upcoming, Anytime, Calendar (Month on entry), Timeline and Views, then a "More" group collapsed by default (Completed, Review, Statistics, Focus, Habits while on, Updates when a project is shared, Locations, Routines, Trash, New view, Ask when available), the Favourites group when the user has pinned anything in the current workspace, then Projects, Labels and Views, each collapsible with its state remembered on the device and its item count on the header while collapsed; then one pinned footer row holding the account (avatar and name, opening the account menu), the assistant launcher when the assistant is available, notifications; then, under it, the brand line (see "Brand line in the sidebar footer"), whose place the sync status takes while it needs attention (see "Sync status is quiet"). Every group, row and count SHALL be those of the current workspace. On a device that has not stored a state for a group, Projects SHALL start open and Labels and Views SHALL start closed. From 768 px with a fine pointer, More SHALL instead be a row after the primary destinations that opens a menu of those destinations, carrying the same marker on the row. Only the workspace control, and the footer with the day's schedule above it, SHALL be pinned, so promoted destinations never take the scroller's room; on a screen where everything fits, nothing scrolls. The Views group SHALL be shown only once the user has a saved view in the current workspace and the Labels group only once the user has a label there; an empty group shows nothing, not a placeholder sentence.
 
-The primary destinations SHALL be the same six in every "How you work" mode, within the interface budget of six (`web/src/app/budget.json`), and SHALL be listed in the user's destination order (`appearance-preferences` "Primary destination order"); the list above gives the default order. All projects is opened from the Projects group's "All" action and `g Shift+P`, not from a seventh destination. Waiting, Someday and Assigned to me are built-in views on the Views page (`custom-views` "Built-in views"), pinned to Favourites like any view; the Loop home, Next, the Daily check and the Calendar's Year are not destinations (their addresses open Today, Anytime, Today and Month).
+The primary destinations SHALL be the same seven in every "How you work" mode, within the interface budget of seven (`web/src/app/budget.json`), and SHALL be listed in the user's destination order (`appearance-preferences` "Primary destination order"); the list above gives the default order. All projects is opened from the Projects group's "All" action and `g Shift+P`, without an additional primary destination. Waiting, Someday and Assigned to me are built-in views on the Views page (`custom-views` "Built-in views"), pinned to Favourites like any view; the Loop home, Next, the Daily check and the Calendar's Year are not destinations (their addresses open Today, Anytime, Today and Month).
 
 Counts SHALL follow the user's sidebar counts preference (`appearance-preferences` "Sidebar counts preference").
 
@@ -35,11 +35,11 @@ With every count on:
 
 Every row that has a count SHALL carry it in its accessible name. The unread badges of shared projects and of Updates are governed by `activity-feed` and are unchanged. The workspace control SHALL carry one accent dot while another workspace has unread updates, with the workspace names in its tooltip and accessible name.
 
-Promoted destinations (`appearance-preferences` "Sidebar destinations preference") SHALL follow the six and leave the More group. The workspace control is not a destination and SHALL not count against the six. A stored promotion or order entry naming a destination that no longer exists SHALL be ignored and kept in the row unchanged.
+Promoted destinations (`appearance-preferences` "Sidebar destinations preference") SHALL follow the seven and leave the More group. The workspace control is not a destination and SHALL not count against the seven. A stored promotion or order entry naming a destination that no longer exists SHALL be ignored and kept in the row unchanged.
 
 #### Scenario: Default sidebar
 - **WHEN** a user with projects, labels, saved views and no favourites opens the app on a 1280×800 screen on a device that never stored a group state
-- **THEN** the workspace control, six primary destinations and the More group are visible above Projects (open), Labels (closed, "Labels 3") and Views (closed, "Views 2"), no Favourites group is shown, the footer is one row that is visible without scrolling, and only the part between the workspace control and the footer scrolls when the project tree is long
+- **THEN** the workspace control, seven primary destinations and the More group are visible above Projects (open), Labels (closed, "Labels 3") and Views (closed, "Views 2"), no Favourites group is shown, the footer is one row that is visible without scrolling, and only the part between the workspace control and the footer scrolls when the project tree is long
 
 #### Scenario: One workspace
 - **WHEN** an account that never created a workspace opens the app
@@ -59,7 +59,7 @@ Promoted destinations (`appearance-preferences` "Sidebar destinations preference
 
 #### Scenario: Promote a destination
 - **WHEN** the user turns on "Show in sidebar" for Completed in Settings → Appearance
-- **THEN** Completed appears after the six primary destinations on every device of that user after sync, and leaves the More group
+- **THEN** Completed appears after the seven primary destinations on every device of that user after sync, and leaves the More group
 
 #### Scenario: Collapse a group
 - **WHEN** the user has six saved views and collapses the Views group, then reloads the app on the same device
@@ -91,15 +91,15 @@ Promoted destinations (`appearance-preferences` "Sidebar destinations preference
 
 #### Scenario: Open Loops first sidebar
 - **WHEN** a user picks Open Loops first and opens the app on a 1280×800 screen
-- **THEN** the primary destinations are Inbox, Today, Upcoming, Anytime, Calendar and Views, as in every mode, and the Review entry is in the More group with its rhythm marker as a dot
+- **THEN** the primary destinations are Inbox, Today, Upcoming, Anytime, Calendar, Timeline and Views, as in every mode, and the Review entry is in the More group with its rhythm marker as a dot
 
 #### Scenario: Promotions kept across modes
 - **WHEN** a user who promoted Completed switches to Open Loops first and later back to Companion
-- **THEN** Completed follows the six primary destinations in both modes, on every device after sync, and the stored promotion list is unchanged
+- **THEN** Completed follows the seven primary destinations in both modes, on every device after sync, and the stored promotion list is unchanged
 
 #### Scenario: A removed destination was promoted
 - **WHEN** a user had promoted Loop home, Next and Someday before this version and opens the app
-- **THEN** the primary destinations are the six, Someday is listed in the Favourites group as a pinned built-in view, nothing names the Loop home or Next, and the stored promotion list is unchanged
+- **THEN** the primary destinations are the seven, Someday is listed in the Favourites group as a pinned built-in view, nothing names the Loop home or Next, and the stored promotion list is unchanged
 
 #### Scenario: Unread in another workspace
 - **WHEN** the user is in "Personal" and a shared project in "Work" receives activity the user has not seen
@@ -127,11 +127,19 @@ Promoted destinations (`appearance-preferences` "Sidebar destinations preference
 
 #### Scenario: Reordered destinations
 - **WHEN** a user moved Today above Inbox and Views above Upcoming in Settings → Appearance
-- **THEN** the primary destinations read Today, Inbox, Views, Upcoming, Anytime, Calendar on every device after sync, in every "How you work" mode
+- **THEN** the primary destinations read Today, Inbox, Views, Upcoming, Anytime, Calendar, Timeline on every device after sync, in every "How you work" mode
 
 #### Scenario: Many destinations on a short screen
 - **WHEN** a user who promoted every destination, pinned favourites and has fourteen projects, labels and saved views opens the app on a 1024×600 screen with a mouse, or opens the drawer on a 390×640 phone
 - **THEN** scrolling the sidebar moves the destinations up with the groups and reaches the last favourite and the last project, each can be clicked, the workspace control and the footer stay on screen, and the page itself does not scroll
+
+#### Scenario: Direct timeline entry
+- **WHEN** a user opens the desktop sidebar or phone drawer, including offline, with no explicit Timeline order stored
+- **THEN** Timeline follows Calendar, opens the current workspace's combined project timeline in one click, and only Timeline is marked current there
+
+#### Scenario: Existing destination order
+- **WHEN** a synced custom order does not yet mention Timeline
+- **THEN** Timeline follows Calendar without rewriting the order; an explicitly saved Timeline position is respected after sync
 
 ### Requirement: Page template
 Every view SHALL render a page header and, below it, its content, inside one inset content surface (precision-shell D1). There SHALL be two page heads:
@@ -283,19 +291,23 @@ Shell notices (a removed start view, a change the server refused, a reminder, an
 - **THEN** a toast explains it with a Dismiss action, and the list does not move
 
 ### Requirement: The panel slot has an address
-The shell SHALL own one panel slot to the right of the content. It SHALL host project activity, project history and the calendar's planning list, one at a time. From 1024 px it SHALL host a task only on a page that keeps a split: Process the Inbox, the Inbox, and with the side panel preference the lists of `web-app` "Task details in a side panel". Everywhere else a task opens as its page at `/task/<id>` (see `web-app` "Task page"). A docked task's id SHALL be in the address (`?task=<id>`), so reloading or sharing the link reopens it; a `?task=<id>` address opened on any other page SHALL open the task's page. Escape or Close SHALL empty the slot and return focus to the row or control that opened it; with the side panel, Escape on the list leaves the panel as it is and Close also closes the side panel (see `web-app` "Task details in a side panel").
+The shell SHALL own one panel slot to the right of the content. It SHALL host project activity, project history and the calendar's planning list, one at a time. From 1024 px it SHALL host a task only on a page that keeps a split: Process the Inbox, the Inbox, and with the side panel preference the lists of `web-app` "Task details in a side panel". With page mode a task outside the split opens at `/task/<id>` (see `web-app` "Task page"). A docked task's id SHALL be in the address (`?task=<id>`), so reloading or sharing the link reopens it; a `?task=<id>` address opened on any other page SHALL open the task's page. Escape or Close SHALL empty the slot and return focus to the row or control that opened it; with the side panel, Escape on the list leaves the panel as it is and Close also closes the side panel (see `web-app` "Task details in a side panel").
 
 #### Scenario: Reload with a task open
 - **WHEN** the user has a task's page open, opened from Upcoming, and reloads
 - **THEN** the same task's page opens, and Close goes to the task's own list
 
 #### Scenario: One occupant
-- **WHEN** project activity is shown in the slot and the user opens a task
+- **WHEN** page mode is active and project activity is shown in the slot and the user opens a task
 - **THEN** the task opens as its page and the slot is empty behind it
 
 #### Scenario: A list with the side panel docks the task
 - **WHEN** a user with the side panel preference clicks a task in a project on a 1440 px wide screen
 - **THEN** the task shows in the slot beside the project's list, the address is the project's with `?task=<id>`, and no page opens
+
+#### Scenario: Open in place
+- **WHEN** a user opens a task from a project, calendar or timeline in dialog mode outside a docked split
+- **THEN** the editor SHALL open over the current view, work offline, and preserve the underlying route and scroll on close. Direct task URLs and explicit Expand SHALL retain the full page.
 
 ### Requirement: Panel width and expansion
 From 1024 px the panel SHALL be a 26 rem column, 30 rem from 1440 px; on a page that keeps a split it SHALL be about half the content's width (at least 26 rem, at most 44 rem) until the user resizes it. A docked task SHALL offer an Expand action that opens it as its page at `/task/<id>`. Between 768 and 1023 px the slot's other occupants SHALL be a sheet of at most 28 rem over the content column, and below 768 px a bottom sheet; a task never docks there and opens as its page.
@@ -626,15 +638,15 @@ From 768 px with a fine pointer the sidebar's background SHALL be the sidebar su
 - **THEN** the drawer has the surface colour, not the sidebar tint
 
 ### Requirement: Phone drawer
-Below 768 px, the menu button at the start of the shell's bar SHALL open a drawer from the left edge, at most 85 percent of the viewport width and at most 20 rem, over a scrim that closes it on tap. The drawer SHALL NOT repeat the tab bar's destinations. It SHALL show, top to bottom, in one scroller: the find field, the primary destinations the tab bar does not hold (Anytime, Calendar and Views, in the user's destination order, in every "How you work" mode), the More group, then Favourites, Projects, Labels and Filters as rows at least 48 px tall following the sidebar's counts and grouping rules; then a pinned footer with the account row (opening Settings, Help, Something isn't working, Keyboard shortcuts and Sign out), the assistant launcher when the assistant is available, notifications and the sync status. Choosing a destination SHALL close the drawer. The drawer SHALL use the sidebar's tones. The page behind the drawer SHALL NOT scroll while it is open.
+Below 768 px, the menu button at the start of the shell's bar SHALL open a drawer from the left edge, at most 85 percent of the viewport width and at most 20 rem, over a scrim that closes it on tap. The drawer SHALL NOT repeat the tab bar's destinations. It SHALL show, top to bottom, in one scroller: the find field, the primary destinations the tab bar does not hold (Anytime, Calendar, Timeline and Views, in the user's destination order, in every "How you work" mode), the More group, then Favourites, Projects, Labels and Filters as rows at least 48 px tall following the sidebar's counts and grouping rules; then a pinned footer with the account row (opening Settings, Help, Something isn't working, Keyboard shortcuts and Sign out), the assistant launcher when the assistant is available, notifications and the sync status. Choosing a destination SHALL close the drawer. The drawer SHALL use the sidebar's tones. The page behind the drawer SHALL NOT scroll while it is open.
 
 #### Scenario: No repeated destinations
 - **WHEN** a user in Companion mode opens the drawer on a 390 px phone
-- **THEN** Anytime, Calendar and Views are the first destinations, Today, Inbox and Upcoming are not listed, and the More group follows
+- **THEN** Anytime, Calendar, Timeline and Views are the first destinations, Today, Inbox and Upcoming are not listed, and the More group follows
 
 #### Scenario: Open Loops first on a phone
 - **WHEN** a user in Open Loops first mode opens the drawer
-- **THEN** it lists Anytime, Calendar and Views as in every mode, and Today, Inbox and Upcoming are not listed, since the tab bar holds them
+- **THEN** it lists Anytime, Calendar, Timeline and Views as in every mode, and Today, Inbox and Upcoming are not listed, since the tab bar holds them
 
 #### Scenario: Forty projects
 - **WHEN** a user with forty projects opens the drawer and swipes up
@@ -649,7 +661,7 @@ Below 768 px, the menu button at the start of the shell's bar SHALL open a drawe
 - **THEN** the feedback dialog opens and the drawer is closed
 
 ### Requirement: Schedule in the sidebar
-The sidebar SHALL offer a Schedule section between its scroller and its footer, folding like a sidebar group, closed until the user opens it and remembered on the device. Open, it SHALL show the current time and today's timed tasks and timed calendar events that have not ended, in start order, marking the one in progress, at most five, with a link to the Day calendar that counts the rest. A task SHALL open in the side panel where the page has one, an event SHALL open its details. The section SHALL not scroll on its own and SHALL not show in the icon rail or the phone drawer.
+The sidebar SHALL offer a Today's schedule section between its scroller and its footer, folding like a sidebar group, closed until the user opens it and remembered on the device. Open, it SHALL show the current time and today's timed tasks and timed calendar events that have not ended, in start order, marking the one in progress, at most five, with a link named Open today's day view that opens today's Day calendar, or counts the rest as N more today. A task SHALL open in the side panel where the page has one, an event SHALL open its details. The section SHALL not scroll on its own and SHALL not show in the icon rail or the phone drawer.
 
 #### Scenario: Keeping the day in sight
 - **WHEN** at 10:05 a user with tasks at 08:00, 10:00 (an hour) and 14:00 and an event at 12:00 opens Schedule
@@ -666,6 +678,10 @@ The sidebar SHALL offer a Schedule section between its scroller and its footer, 
 #### Scenario: Offline
 - **WHEN** the device is offline
 - **THEN** Schedule shows the tasks and the cached events of today, and asks for no events while no subscription is known on the device
+
+#### Scenario: Distinct calendar destinations
+- **WHEN** a person opens Today's schedule and follows Open today's day view
+- **THEN** today's Day view opens; the primary Calendar destination instead opens Month
 
 ### Requirement: Focus in the More group
 The More group SHALL list Focus after Statistics, in every "How you work" mode, opening `/focus`. Focus SHALL be promotable to the primary destinations through the sidebar destinations preference, except in Open Loops first, where it stays in More. It SHALL show no count and no marker.

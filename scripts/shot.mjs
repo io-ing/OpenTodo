@@ -57,7 +57,7 @@ for (const width of widths) for (const theme of themes) {
     const file = join(OUT, `${t.file}-${width}-${theme}.png`)
     try {
       await openScreen(p, state.base + t.screen.path)
-      await (t.screen.ready ? t.screen.ready(p) : p.waitForLoadState('networkidle'))
+      await (t.screen.ready ? t.screen.ready(p) : p.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {}))
       // A project layout (Board, Timeline, Calendar, Columns) is chosen on the page, as the layout check does.
       if (t.screen.layout) { await chooseLayout(p, t.screen.layout); await p.waitForTimeout(300) }
       if (t.overlay) {
@@ -65,7 +65,7 @@ for (const width of widths) for (const theme of themes) {
         await res?.overlay.waitFor({ state: 'visible', timeout: 5000 })
       }
       // Let data that loads after the ready condition (calendar blocks, counts) arrive.
-      await p.waitForLoadState('networkidle').catch(() => {})
+      await p.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
       await p.waitForTimeout(300)
       await p.screenshot({ path: file, fullPage: !!process.env.FULL })
       console.log(file)

@@ -161,7 +161,7 @@ describe('Appearance → Sidebar', () => {
     const r = await render(<SidebarSection />)
     await waitFor(() => document.querySelectorAll('[data-destination-row] [role="switch"]').length === 5, 'the switches')
     const ids = [...document.querySelectorAll('[data-destination-row]')].map((e) => e.getAttribute('data-destination-row'))
-    expect(ids).toEqual(['inbox', 'today', 'upcoming', 'anytime', 'calendar', 'views', 'completed', 'feed', 'trash', 'filter', 'focus'])
+    expect(ids).toEqual(['inbox', 'today', 'upcoming', 'anytime', 'calendar', 'timeline', 'views', 'completed', 'feed', 'trash', 'filter', 'focus'])
     // The fixed six have no switch (fewer-destinations D7); the promotable ones keep their setting row ids for links.
     expect(document.querySelector('[data-destination-row="inbox"] [role="switch"]')).toBeNull()
     expect(document.querySelector('[data-destination-row="anytime"] [role="switch"]')).toBeNull()
@@ -210,7 +210,7 @@ describe('Appearance → Sidebar counts and destination order (sidebar-polish 2.
     await waitFor(() => rows()[2] === 'calendar', 'moved twice')
     expect(rows().slice(0, 5)).toEqual(['inbox', 'today', 'calendar', 'upcoming', 'anytime'])
     expect((await db.userPrefs.get('me'))?.sidebar_order?.split(',').slice(0, 5)).toEqual(['inbox', 'today', 'calendar', 'upcoming', 'anytime'])
-    await waitFor(() => document.querySelector('[data-setting-row="sidebar-destinations"] [role="status"]')?.textContent === 'Calendar moved to position 3 of 11', 'announced')
+    await waitFor(() => document.querySelector('[data-setting-row="sidebar-destinations"] [role="status"]')?.textContent === 'Calendar moved to position 3 of 12', 'announced')
     await waitFor(() => document.activeElement === handle('calendar'), 'focus kept')
     await r.unmount()
   })
@@ -231,7 +231,7 @@ describe('Appearance → Sidebar counts and destination order (sidebar-polish 2.
 })
 
 describe('Appearance → Sidebar in Open Loops first (fewer-destinations D7)', () => {
-  it('the same six destinations in every mode: the switches work and nothing says the method arranges the sidebar', async () => {
+  it('the same seven destinations in every mode: the switches work and nothing says the method arranges the sidebar', async () => {
     await setPromoted(null, 'completed', true)
     await setMethodMode('first')
     const r = await render(<SidebarSection />)

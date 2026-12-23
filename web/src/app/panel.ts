@@ -16,7 +16,7 @@ import { captureFocus } from '../ui'
 import { readString, writeString } from '../lib/deviceStorage'
 
 export type PanelOccupant =
-  | { kind: 'task'; id: string; path: string }
+  | { kind: 'task'; id: string; path: string; dialog?: boolean; previous?: Extract<PanelOccupant, { kind: 'custom' }> }
   | { kind: 'custom'; key: string; path: string; render: () => ReactNode }
 
 /** Hooks a list registers while mounted, so the panel's actions keep the list's follow-ups (parent prompt, archive offer). */
@@ -163,12 +163,26 @@ export function splitEmptyPane(): (() => ReactNode) | null {
   return splitEmpty
 }
 
-function dock(id: string): void {
+// A mounted host can present task details without navigating or resizing the list.
+let dialogs = false
+export function registerTaskDialogs(enabled: boolean) {
+  dialogs = enabled
+  return () => { dialogs = false }
+}
+export function taskDialogsActive() { return dialogs && !docks() }
+
+export function openRowDetails(id: string) {
+  if (taskDialogsActive()) openTaskPanel(id)
+  else openTaskPage(id)
+}
+
+function dock(id: string, dialog = false): void {
   if (occupant?.kind === 'task' && occupant.id === id) return
   // Opening from closed: where focus goes back to if the panel ends up covering the page.
   if (!occupant) rememberOpener()
-  occupant = { kind: 'task', id, path: currentPath() }
-  syncQuery(id)
+  const previous = occupant?.kind === 'custom' ? occupant : occupant?.previous
+  occupant = { kind: 'task', id, path: currentPath(), ...(dialog ? { dialog: true, previous } : {}) }
+  if (!dialog) syncQuery(id)
   emit()
 }
 
@@ -183,6 +197,7 @@ export function openTaskPanel(id: string, projectedDate?: string): void {
   taskOpening()
   const next = projectedDate ? { id, date: projectedDate } : null
   if (next?.date !== projection?.date || next?.id !== projection?.id) { projection = next; emit() }
+  if (taskDialogsActive()) { dock(id, true); return }
   if (!docks()) {
     // 600-899 px: the list keeps its place under a sheet from the end edge.
     if (split && typeof matchMedia !== 'undefined' && matchMedia(SHEET_QUERY).matches) { dock(id); return }
@@ -216,6 +231,11 @@ export function openPanel(key: string, render: () => ReactNode): void {
 export function closePanel(): void {
   projection = null
   if (!occupant) return
+  if (occupant.kind === 'task' && occupant.previous?.path === currentPath()) {
+    occupant = occupant.previous
+    emit()
+    return
+  }
   occupant = null
   const back = coveredSinceOpen ? focusBack : null
   focusBack = null
@@ -357,6 +377,7 @@ export function usePanelCovering(): boolean {
 
 /** Tests: forget the occupant and the handlers between cases. */
 export function resetPanel(): void {
+  dialogs = false
   occupant = null
   handlers = {}
   split = false

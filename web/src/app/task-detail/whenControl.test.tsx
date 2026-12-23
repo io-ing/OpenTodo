@@ -13,9 +13,10 @@ import { createTask, mutate } from '../../lib/ops'
 import { applyLanguagePreference } from '../../lib/i18n'
 import { ruleWords } from '../../lib/recurrenceWords'
 import { USER_PREFS_ID } from '../../lib/userPrefs'
-import { click, key, render, type, waitFor } from '../../ui/test-utils'
+import { click, flush, key, render, type, waitFor } from '../../ui/test-utils'
 import { setupTaskDetailTests } from './taskDetail.testkit'
 import { WhenControl } from './WhenControl'
+import * as undoable from '../undoable'
 
 setupTaskDetailTests()
 
@@ -522,4 +523,143 @@ describe('Do on: a due fixed to another zone', () => {
       await unmount()
     }
   })
+})
+
+it('keeps Do on empty during a delayed clear and restores the saved date on refusal', async () => {
+  const id = await createTask({ title: 'Plan', due: { date: '2026-11-09' }, start: '2026-11-02' })
+  const task = (await db.tasks.get(id))!
+  let refuse: (() => void) | undefined
+  const save = vi.spyOn(undoable, 'setDueWithUndo').mockImplementationOnce(async (_, __, restore) => { refuse = restore })
+  const r = await render(<WhenControl task={task} segment="due" />)
+  try {
+    const input = r.container.querySelector<HTMLInputElement>('[data-date-words]')!
+    await type(input, '')
+    input.blur()
+    await flush()
+    expect(save).toHaveBeenCalledOnce()
+    expect(input.value).toBe('')
+    expect(refuse).toBeDefined()
+    refuse!()
+    await flush()
+    expect(input.value).toContain('9')
+    await r.rerender(<WhenControl task={task} segment="start" />)
+    expect(r.container.querySelector<HTMLInputElement>('[data-date-words]')!.value).toContain('02')
+  } finally {
+    save.mockRestore()
+    await r.unmount()
+  }
+})
+
+it('keeps the date input above the shortcuts on each date tab', async () => {
+  const id = await createTask({ title: 'Plan' })
+  const { seg, unmount } = await mount(id)
+  for (const name of ['due', 'start', 'deadline']) {
+    const panel = seg(name)
+    expect(panel.querySelector('[data-date-picker] > :first-child [data-date-words]')).toBeTruthy()
+    expect(panel.querySelector('[data-quick-choices]')).toBeTruthy()
+  }
+  expect(seg('start').querySelector<HTMLInputElement>('[data-date-words]')!.placeholder).toBe('No start date')
+  await unmount()
+})
+
+it('previews renewals, saves the date and rule together and undoes both', async () => {
+  const due = { date: '2026-12-25', time: '09:30' }
+  const id = await createTask({ title: 'Subscription', due })
+  await mutate('task', id, { recurrence: 'every 25th until 2028-11-23' })
+  const { seg, unmount } = await mount(id, 'repeat')
+  await waitFor(() => !!seg('repeat').querySelector('[data-renewal]'))
+  const box = seg('repeat').querySelector('[data-renewal]')!
+  const [date, end] = box.querySelectorAll<HTMLInputElement>('input')
+  expect(date.value).toBe(due.date)
+  expect(end.value).toBe('2028-11-23')
+  await click(box.querySelector('[data-months="6"]')!)
+  await type(date, '2027-05-25')
+  expect(box.querySelector('[data-renewal-preview]')?.textContent).toContain('2027-11-25')
+  expect(box.querySelector('[data-renewal-preview]')?.textContent).not.toContain('2028-11-25')
+  expect((await db.tasks.get(id))?.due).toEqual(due)
+  await type(end, '2027-01-01')
+  expect(box.querySelector<HTMLButtonElement>('[data-apply-renewal]')?.disabled).toBe(true)
+  await type(end, '2029-11-25')
+  await click(box.querySelector('[data-apply-renewal]')!)
+  await waitFor(async () => (await db.assistantUndo.count()) === 1)
+  expect(await db.tasks.get(id)).toMatchObject({ due: { ...due, date: '2027-05-25' }, recurrence: 'every 6 months until 2029-11-25' })
+  await undoBatch((await db.assistantUndo.toArray())[0].id)
+  expect(await db.tasks.get(id)).toMatchObject({ due, recurrence: 'every 25th until 2028-11-23' })
+  await unmount()
+})
+
+it('lists every May 25 from today through the final year and saves one relative alert with the series', async () => {
+  const id = await createTask({ title: 'Renew' })
+  const { seg, unmount } = await mount(id, 'repeat')
+  const box = () => seg('repeat').querySelector('[data-renewal]')!
+  await waitFor(() => !!box())
+  await click(box().querySelector('[data-months="12"]')!)
+  const selects = box().querySelectorAll('select')
+  for (const [i, value] of ['5', '25', '2030-12-31'].entries()) {
+    selects[i].value = value
+    selects[i].dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+  }
+  const list = () => [...box().querySelectorAll('[data-renewal-preview] li')].map(li => li.textContent)
+  const expected = [2027, 2028, 2029, 2030].map(y => y + '-05-2509:00')
+  expect(list()).toEqual(expected)
+  expect(await db.reminders.count()).toBe(0)
+  await waitFor(() => !box().querySelector<HTMLButtonElement>('[data-apply-renewal]')!.disabled)
+  await click(box().querySelector('[data-apply-renewal]')!)
+  await waitFor(async () => await db.assistantUndo.count() === 1)
+  expect(await db.tasks.get(id)).toMatchObject({ due: { date: '2027-05-25' }, recurrence: 'every year until 2030-12-31' })
+  expect(await db.reminders.toArray()).toMatchObject([{ task_id: id, kind: 'relative', offset_minutes: 0, fire_at: new Date(2027, 4, 25, 9).getTime() }])
+  await waitFor(() => box().querySelector<HTMLButtonElement>('[data-apply-renewal]')!.disabled && list().join() === expected.join())
+  await undoBatch((await db.assistantUndo.toArray())[0].id)
+  expect(await db.tasks.get(id)).toMatchObject({ due: null, recurrence: null })
+  expect((await db.reminders.toArray()).filter(r => !r.deleted_at)).toHaveLength(0)
+  await unmount()
+})
+
+it('includes the current renewal, respects the final day and expands open schedules without saving', async () => {
+  const id = await createTask({ title: 'Subscription', due: { date: '2026-12-25' } })
+  await mutate('task', id, { recurrence: 'every 25th until 2027-11-23' })
+  const { seg, unmount } = await mount(id, 'repeat')
+  await waitFor(() => !!seg('repeat').querySelector('[data-renewal]'))
+  const box = seg('repeat').querySelector('[data-renewal]')!
+  const dates = () => [...box.querySelectorAll('[data-renewal-preview] li')].map(li => li.textContent)
+  const end = box.querySelectorAll<HTMLInputElement>('input')[1]
+  expect(dates()).toHaveLength(11)
+  expect(dates()[0]).toBe('2026-12-25')
+  expect(dates().at(-1)).toBe('2027-10-25')
+  expect(box.textContent).toContain('All dates (11)')
+  await type(end, '2027-11-25')
+  expect(dates().at(-1)).toBe('2027-11-25')
+  await click(box.querySelector('[data-months="3"]')!)
+  expect(dates()).toEqual(['2026-12-25', '2027-03-25', '2027-06-25', '2027-09-25'])
+  await type(end, '')
+  expect(dates()).toHaveLength(12)
+  await click(box.querySelector('[data-renewal-preview] button')!)
+  expect(dates()).toHaveLength(24)
+  expect((await db.tasks.get(id))?.recurrence).toBe('every 25th until 2027-11-23')
+  await unmount()
+})
+
+it('shows the current training day and every remaining Monday and Thursday through the end', async () => {
+  const id = await createTask({ title: 'Training', due: { date: '2026-12-24' } })
+  await mutate('task', id, { recurrence: 'every monday, thursday until 2027-01-23' })
+  const { seg, unmount } = await mount(id, 'repeat')
+  const times = () => [...seg('repeat').querySelectorAll('[data-recurrence-preview] time')].map(t => t.textContent)
+  await waitFor(() => times().length > 0)
+  expect(times()).toEqual(['2026-12-24', '2026-12-28', '2026-12-31', '2027-01-04', '2027-01-07',
+    '2027-01-11', '2027-01-14', '2027-01-18', '2027-01-21'])
+  expect(seg('repeat').textContent).toContain('All dates (9)')
+  await unmount()
+})
+
+it('shows dates for a weekly preset even with the custom editor closed', async () => {
+  const id = await createTask({ title: 'Routine', due: { date: '2026-12-24' } })
+  await mutate('task', id, { recurrence: 'every thursday' })
+  const { seg, unmount } = await mount(id, 'repeat')
+  const times = () => seg('repeat').querySelectorAll('[data-recurrence-preview] time')
+  await waitFor(() => times().length === 12)
+  expect(seg('repeat').querySelector('[data-preset="weekly"]')?.getAttribute('aria-checked')).toBe('true')
+  await click(seg('repeat').querySelector('[data-recurrence-preview] button')!)
+  expect(times()).toHaveLength(24)
+  await unmount()
 })

@@ -3,26 +3,38 @@ title: A project on a timeline
 summary: Show a project's tasks as bars from their start to their deadline, drag them to reschedule, and see which tasks wait for which.
 audience: user
 section: Guides
-specs: [project-timeline]
-screens: []
+specs: [project-timeline, recurring-schedule]
+screens: [project-timeline]
 order: 31
 ---
 # A project on a timeline
 
-<picture><source srcset="images/project-list-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/project-list-light.webp" alt="A project's tasks with their dates, the starting point for its timeline."></picture>
+<picture><source srcset="images/project-list-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/project-list-light.webp" alt="A project’s tasks with their dates, the starting point for its timeline."></picture>
 
-Open the project's display button (it names the layout, such as **List**) and choose **Timeline** (or press <kbd>v</kbd> until it shows). Each open task is a row, in list order under its sections and with subtasks indented. Its bar, in the project's colour, runs from its start to its due date or deadline, whichever is later; a task with a single date gets a one-day bar, and the part before today is dimmed. A long bar carries the task's name; a short one is followed by its length, such as **1 day**. A thin mark shows the due day inside a longer bar and a diamond shows the deadline. A task whose deadline or due day has passed is late: its bar turns red and says how late it is, such as **2 days late**. A note that would cross the today line is moved just past it, and one at the end of the timeline sits before its bar. A green line marks today, under its date drawn on green. Tasks with no dates, or parked in Someday, wait under **Unscheduled** at the end.
+Click **Timeline** in the project's row of **List**, **Board**, **Timeline** and **Calendar** buttons. Each task is a row under its section, with subtasks indented. Completed work stays visible. **Fit** shows the whole dated plan: its tasks, recorded history and the end of finite repeating plans. A repeat without an end initially reaches one year ahead.
 
-- **Drag a bar** to move all its dates by the same number of days. The due time stays the same.
-- **Drag the left or right end** to set the start or the deadline. If the task has none yet, one is created.
-- **Drag an unscheduled task** from its name onto a day to give it that due date.
-- **Keyboard:** select a task with <kbd>j</kbd> and <kbd>k</kbd>, then <kbd>←</kbd> and <kbd>→</kbd> move its dates a day. <kbd>Shift</kbd>+<kbd>←</kbd> and <kbd>Shift</kbd>+<kbd>→</kbd> move its deadline, starting from the due date when it has none. <kbd>Enter</kbd> opens it.
-- **On a touch screen:** tap a task's name or its bar to open it. To drag, press and hold the bar until it lifts, then move: the middle moves the task, and a finger's width at either end sets the start or the deadline. A swipe without holding scrolls the days.
-- **Hold a dragged bar at the left or right edge** of the timeline and the days scroll under it, so it can reach a date that is not in view.
-- **Days** and **Weeks**, in the display options, change the scale. **Earlier**, **Today** and **Later** on the timeline's top corner, or <kbd>[</kbd>, <kbd>t</kbd> and <kbd>]</kbd>, move the visible range.
+## Navigate the plan
 
-When one task [waits for another](tasks-and-projects.md#wait-for-another-task) in the same project, an arrow joins them and the waiting task is dimmed until the other is done. Moving a task never moves the tasks that wait for it. Viewers of a shared project see the timeline but can't change dates.
+Use **Zoom in**, or **Days** and **Weeks** in Display options, to inspect dates. Scroll horizontally; at either edge the date axis extends while keeping your place. **Earlier**, **Today** and **Later**, or `[`, `t` and `]`, move through the range. **Date range** chooses its start and end; **Fit** returns to the overview.
 
-On a phone each task's name sits on its own line above its bar, so the name reads in full and the dates get the whole width. The names stay in place while the dates scroll sideways. Tap a name to open the task; press and hold a bar, then move, to drag it.
+A green line marks today. Each bar spans the earliest to latest of the task's start, due date and deadline. A single date gives a one-day bar; a diamond marks the deadline. Open tasks past their due date or deadline turn red. Completed bars stay at their planned dates with a muted completed style. Undated tasks and Someday wait under **Unscheduled**.
 
-Sections and the board layout of the same project are described in [Sections and boards](sections-and-boards.md).
+At a detailed scale, drag an ordinary open task's bar to move its dates together, or drag an end to set its start or deadline. On touch, hold before dragging; a swipe scrolls. Holding a drag at an edge scrolls the dates underneath it. Arrow keys move the selected task one day; Shift with an arrow changes its deadline. Changes offer Undo and work offline.
+
+Dependency arrows connect open tasks in the project. Moving one never moves its dependents. Viewers can inspect the timeline but cannot change dates.
+
+## Repeating work
+
+Each repeating task occupies one lane containing its recorded, current and future occurrences. Completed blocks stay on their planned dates; select one to see its actual completion time. Skipped blocks are faint and future blocks have a dashed edge.
+
+Select a future occurrence to **Move to…** or **Skip this occurrence**. Only that occurrence changes, with Undo, also offline. Repeats based on completion time show estimated future dates and allow inspection only. Looking ahead does not create tasks.
+
+## Recurring schedule
+
+Task details have a separate, collapsible **Recurring schedule** below Subtasks, on phones and computers. It includes the task's own series and repeating descendants. Choose a date range and, when needed, a repeating task. **Show more** continues long schedules. Its dates, states and actions match the timeline.
+
+Occurrence records are excluded from structural subtasks and their progress: six arrangements with twelve training records still have six subtasks. In a project's list, **Show completed tasks** keeps completed ordinary children under their original parent in sibling order, with struck-through titles. Boards and reusable lists keep their existing completed groups.
+
+## All projects
+
+The main **Calendar** entry opens **Month**. The sidebar’s **Timeline** entry, directly below Calendar, opens all active projects in the current workspace on one shared axis, grouped by project. Completed tasks and repeating plans remain visible, including offline. Editing follows each project’s permissions. The Calendar page also keeps its **Timeline** button. Use **Calendar** to return to Month.

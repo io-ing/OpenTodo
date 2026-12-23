@@ -347,7 +347,7 @@ A board SHALL offer an opt-in notes preview, off by default. On a project board 
 - **THEN** both devices end with the value written with the greater timestamp
 
 ### Requirement: Completed column on a project board
-While a project's "Show completed tasks" device preference is on (`task-list-presentation` "Completed group in a project"), the project's board SHALL end with a "Completed" column after the last section column and before "Add a section", holding every completed (not skipped) task of the project, most recently completed first, with no manual order. The column SHALL be folded by default on each device and fold and unfold like any column, its fold state kept per device. Dropping a card on the column, folded or not, or moving a card into it with Shift+Right, SHALL complete the task exactly as ticking it does (a repeating task completes its occurrence and moves to its next date). Unticking a card in the column SHALL reopen it in its section; dropping a completed card on a section column, or moving it there with Shift+Left, SHALL reopen it and move it into that section in one batch. Drops between cards of the Completed column SHALL be refused, and a viewer SHALL not be able to drop. Every change SHALL be applied locally at once, work offline, appear on other devices after sync and converge as ticks and moves do, field by field with the greater timestamp winning. While the preference is off, or in a reusable list, the board SHALL show no Completed column. Saved views in the Board layout and boards of filters SHALL be unchanged.
+While a project's "Show completed tasks" device preference is on (`task-list-presentation` "Completed group in a project"), the project's board SHALL end with a "Completed" column after the last section column and before "Add a section", holding every completed (not skipped) non-occurrence task of the project, most recently completed first, with no manual order. The column SHALL be folded by default on each device and fold and unfold like any column, its fold state kept per device. Dropping a card on the column, folded or not, or moving a card into it with Shift+Right, SHALL complete the task exactly as ticking it does (a repeating task completes its occurrence and moves to its next date). Unticking a card in the column SHALL reopen it in its section; dropping a completed card on a section column, or moving it there with Shift+Left, SHALL reopen it and move it into that section in one batch. Drops between cards of the Completed column SHALL be refused, and a viewer SHALL not be able to drop. Every change SHALL be applied locally at once, work offline, appear on other devices after sync and converge as ticks and moves do, field by field with the greater timestamp winning. While the preference is off, or in a reusable list, the board SHALL show no Completed column. Saved views in the Board layout and boards of filters SHALL be unchanged.
 
 #### Scenario: Finish a card by dropping it
 - **WHEN** "Show completed tasks" is on for "Renovation", its Completed column is folded with 4 tasks, and the user drags "Paint the hall" from "Doing" onto the Completed strip
@@ -359,7 +359,7 @@ While a project's "Show completed tasks" device preference is on (`task-list-pre
 
 #### Scenario: A repeating card
 - **WHEN** the user drops the weekly task "Water the plants" on the Completed column
-- **THEN** this week's occurrence is completed and shown in the Completed column, and the task stays in its section with next week's date
+- **THEN** this week's occurrence is completed and kept in Recurring schedule instead of the Completed column, and the task stays in its section with next week's date
 
 #### Scenario: Preference off
 - **WHEN** a device has never turned on "Show completed tasks" for "Renovation"
@@ -387,3 +387,25 @@ The Inbox SHALL have sections of its own, which are the person's, with the empty
 #### Scenario: No sections
 - **WHEN** the Inbox has no sections
 - **THEN** it lists its tasks exactly as before this change
+
+### Requirement: Project list depth
+Project lists grouped by section SHALL inset rows beneath section headers on phones and desktops. A depth menu SHALL offer sections only when sections exist, each available task level starting with root tasks at one, and full expansion. Choices SHALL update this project's local disclosure state offline, survive reopening, allow manual toggles, and leave task data and other projects unchanged. Synced task edits SHALL use the same tree rules.
+
+#### Scenario: Review the outline
+- **WHEN** the user chooses sections only and then level one
+- **THEN** first only section headers appear and then root tasks appear without their descendants
+
+#### Scenario: Inspect nested tasks
+- **WHEN** the user switches from level two to full expansion
+- **THEN** deeper descendants become visible and any branch can still be collapsed independently
+
+### Requirement: Toggle project depth
+The project list SHALL provide a single action to collapse a fully expanded outline to sections or, without sections, root tasks. Otherwise it SHALL expand all branches. An adjacent menu SHALL preserve explicit depth selection. Both actions SHALL work offline with existing local preferences and leave synced task data unchanged across clients.
+
+#### Scenario: Toggle from a partial outline
+- **WHEN** a user chooses level one and activates the main button twice in a grouped project with subtasks
+- **THEN** all branches open and then only section headings remain
+
+#### Scenario: Ungrouped list
+- **WHEN** a user collapses an expanded list without sections
+- **THEN** root tasks remain visible

@@ -26,6 +26,7 @@ export const ROUTE_SCREENS: Record<Route['view'], string | null> = {
   month: 'calendar',
   quarter: 'calendar',
   plan: 'calendar',
+  timeline: 'project-timeline',
   completed: 'completed',
   assigned: 'assigned',
   project: 'project',

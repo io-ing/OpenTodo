@@ -9,6 +9,7 @@ import type { Task } from '../../lib/types'
 import { act } from '../actionError'
 import { registerListState } from '../listActions'
 import { panelTaskId, registerPanelHandlers, setPanelTaskId as setOpenId, taskSplitDocks, watchPanelTaskId } from '../panel'
+import { openRowDetails } from '../panel'
 import { openTaskPage } from '../taskTrail'
 import type { useSelection } from '../selection'
 import { openTask, selectTask } from '../signals'
@@ -224,7 +225,7 @@ export function useListBindings(c: BindingContext): RowActions {
       setSelectedId(id)
       if (intent !== 'select' || docked) setOpenId(id)
     },
-    openPage: (id) => openTaskPage(id),
+    openPage: openRowDetails,
     editTitle: (id) => live.current.editTitle(id),
     tick: (id, range) => {
       const sel = live.current.selection

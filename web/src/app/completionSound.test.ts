@@ -67,13 +67,13 @@ describe('task completion sound', () => {
     expect(cues).toEqual([239])
   })
 
-  it('plays once for a subtree and once for a bulk action, and stays quiet for a bulk reopen', async () => {
+  it('plays once for a parent and once for a bulk action, and stays quiet for a bulk reopen', async () => {
     const parent = await createTask({ title: 'Parent' })
     const child = await createTask({ title: 'Child', parent_id: parent })
     const another = await createTask({ title: 'Another' })
     const second = await createTask({ title: 'Second' })
     await completeWithUndo(parent, true)
-    expect((await db.tasks.get(child))?.completed_at).toBeTruthy()
+    expect((await db.tasks.get(child))?.completed_at).toBeNull()
     expect(cues).toEqual([239])
     await runBulk([another, second], { kind: 'complete' })
     expect(cues).toEqual([239, 239])

@@ -1281,8 +1281,7 @@ export async function unparkTask(id: string): Promise<void> {
 }
 
 /**
- * Completing a parent completes every open descendant in one batch; reopening touches
- * only the task. A task with a recurrence rule rolls forward instead (completeTask).
+ * Completing and reopening affect only the named task. A task with a recurrence rule rolls forward instead (completeTask).
  */
 export async function setTaskCompleted(id: string, completed: boolean): Promise<void> {
   if (!completed) {
@@ -1299,7 +1298,7 @@ async function completePlain(id: string, now: number, stops: Change[]): Promise<
   await mutateMany([...planCompletePlain(id, await liveSubtree(id), now, await keepsSubtasksNow()), ...stops])
 }
 
-/** Whether this account keeps open subtasks when a parent is completed (keep-open-subtasks D1): user_prefs.complete_subtasks "keep". */
+/** Completion preserves descendant states, including callers with legacy preferences. */
 export async function keepsSubtasksNow(): Promise<boolean> {
   return keepsOpenSubtasks(await db.userPrefs.get('me'))
 }
@@ -1336,18 +1335,14 @@ export async function trackingStops(taskId: string, now: number): Promise<Change
 }
 
 /**
- * Completing a plain task completes its open descendants too (bulk-edit D4 shares it),
- * unless `keep`: then only the task, and its open subtasks are kept (keep-open-subtasks D4).
+ * Completing a plain task changes only itself. The legacy keep argument is ignored
+ * so callers with older preferences cannot cascade a completion (planning-controls).
  */
-export function planCompletePlain(id: string, all: Task[], now: number, keep = false): Change[] {
+export function planCompletePlain(id: string, all: Task[], now: number, _keep = true): Change[] {
   // Completing a request writes resolved in the same batch (desk-forms D2).
   const resolved = isRequest(all.find((x) => x.id === id)) ? { request_status: 'resolved' } : {}
   const changes: Change[] = [{ entity: 'task', entityId: id, patch: { completed_at: now, ...resolved } }]
-  if (keep) return changes
-  for (const d of descendants(id, all)) {
-    const task = all.find((x) => x.id === d)
-    if (task && !task.completed_at) changes.push({ entity: 'task', entityId: d, patch: { completed_at: now } })
-  }
+
   return changes
 }
 

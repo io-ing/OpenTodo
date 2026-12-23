@@ -1,7 +1,6 @@
 // A deliberately tiny history-based router: the app has a handful of views and
 // every extra kilobyte matters on a low-end phone.
 import { useMemo, useSyncExternalStore } from 'react'
-import { readCalendarMode } from '../lib/calendarMode'
 import { readString } from '../lib/deviceStorage'
 import { resettable } from '../lib/moduleState'
 import { displayTargetPath, parseDisplayOptions, parseDisplayTarget, serializeDisplayOptions, type DisplayOptions, type DisplayTarget } from './display/displayOptions'
@@ -22,6 +21,7 @@ export type Route =
   | { view: 'day'; date?: string }
   | { view: 'week'; date?: string }
   | { view: 'month'; date?: string }
+  | { view: 'timeline' }
   // The Calendar's Quarter mode (quarter-view-and-plan-spans): the calendar quarter of `date`, this quarter when absent.
   | { view: 'quarter'; date?: string }
   // The Calendar's Plan mode (planner-view D1): the span starts on `date`, today when absent.
@@ -98,7 +98,7 @@ export type Route =
  */
 export const VIEW_QUICK_ADD: Readonly<Record<Route['view'], boolean>> = {
   inbox: true, today: true, upcoming: true, someday: true, anytime: true,
-  day: true, week: true, month: true, quarter: true, plan: true,
+  day: true, week: true, month: true, quarter: true, plan: true, timeline: true,
   completed: true, assigned: true, project: true, task: true, label: true, labels: true,
   places: true, place: true, projects: true, filter: true, views: true, view: true,
   triage: false, review: true, waiting: true, focus: false, notes: true,
@@ -187,8 +187,10 @@ export function parseRoute(pathname: string): Route {
     case 'year':
       return parts[1] && /^\d{4}-\d{2}-\d{2}$/.test(parts[1]) ? { view: 'month', date: parts[1] } : { view: 'month' }
     case 'calendar':
-      // One Calendar destination (ux-overhaul): Day, Week, Month, Quarter or Plan as last used on this device.
-      return { view: readCalendarMode() }
+      // Month-first entry; explicit dated calendar addresses keep their mode.
+      return { view: 'month' }
+    case 'timeline':
+      return { view: 'timeline' }
     case 'settings':
       // /settings/import is the import screen; an unknown section shows the overview.
       if (parts[1] === 'import') return { view: 'import' }
@@ -434,6 +436,12 @@ export const NOTES_VIEW_KEY = 'opentodo.notes.view'
  * whose presentation options live there (display-mode D2).
  */
 export function addressOf(loc: Pick<Location, 'pathname' | 'search'>): string {
+  // A filter preset is part of its address on reload and Back, just as on navigation.
+  // Other parameters still belong to the shell's item-opening behavior.
+  if (loc.pathname === '/views/new' || loc.pathname === '/filter') {
+    const q = new URLSearchParams(loc.search).get('q')
+    return q ? `${loc.pathname}?q=${encodeURIComponent(q)}` : loc.pathname
+  }
   // The Notes page's Graph mode is its address (notes-graph-page D1); its other parameters are not.
   if ((loc.pathname === '/notes' || loc.pathname.startsWith('/notes/')) && new URLSearchParams(loc.search).get('view') === 'graph') return `${loc.pathname}?view=graph`
   // A routine's page keeps ?run=<run> (routines-editor-page D1), so a reload shows the run.
